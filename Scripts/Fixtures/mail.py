@@ -52,6 +52,24 @@ class JMAP(http.server.BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Length", str(26 * 1024 * 1024))
             self.end_headers()
+            # Keep the connection open so a strict HTTP client has a chance to
+            # reject the announced length without receiving a truncated body.
+            self.wfile.write(HEADER)
+            self.connection.settimeout(4)
+            try:
+                self.connection.recv(1)
+            except OSError:
+                pass
+        elif self.path == "/blob/owner/unbounded/message.eml":
+            self.send_response(200)
+            self.send_header("Content-Type","message/rfc822")
+            self.end_headers()
+            block = b"0" * 65536
+            try:
+                for _ in range(26 * 16):
+                    self.wfile.write(block)
+            except OSError:
+                pass  # The client closes as soon as the cumulative limit is hit.
         elif self.path == "/blob/owner/redirect/message.eml":
             self.send_response(302)
             self.send_header("Location", URL + "/blob/owner/raw/message.eml")

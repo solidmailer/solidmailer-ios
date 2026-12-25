@@ -4,9 +4,11 @@ struct AddAccount: View {
     @Environment(MailStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var type
-    @State private var account = Account()
-    @State private var secrets = Credentials()
-    @State private var advanced = false
+    @Environment(\.scenePhase) private var phase
+    @State private var setup = AccountSetup()
+    @State private var saved: AccountSetup?
+    @State private var restored = false
+    @State private var clearing = false
     @State private var busy = false
     @State private var error: String?
     var first = false
@@ -14,82 +16,28 @@ struct AddAccount: View {
     var body: some View {
         NavigationStack {
             Form {
-                if first {
-                    Section {
-                        HStack(spacing:8) {
-                            VStack(alignment:.leading,spacing:8) {
-                                Wordmark()
-                                Text("Add your mailbox").font(.title2.bold()).fixedSize(horizontal:false,vertical:true)
-                            }
-                            Spacer(minLength:0)
-                            if !type.isAccessibilitySize {
-                                Image("flight").resizable().scaledToFit().frame(width:66).accessibilityHidden(true)
-                            }
-                        }
-                    }.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top:6,leading:0,bottom:3,trailing:0))
-                }
-                Section {
-                    TextField("Email address",text:$account.email,prompt:Text("Email address").foregroundStyle(Color.detail)).addressInput().textContentType(.username)
-                        .accessibilityIdentifier("email")
-                    SecureField("Password or app password",text:$secrets.password,prompt:Text("Password or app password").foregroundStyle(Color.detail))
-                        .textContentType(.password).accessibilityIdentifier("password")
-                    TextField("Your name",text:$account.name,prompt:Text("Your name").foregroundStyle(Color.detail)).textContentType(.name)
-                } footer: {
-                    Text("Use an app password if your provider requires one.").foregroundStyle(Color.detail)
-                }
-                Section {
-                    Picker("Protocol",selection:$account.kind) {
-                        ForEach(MailKind.allCases) { kind in Text(verbatim:kind.title).tag(kind) }
-                    }.onChange(of:account.kind) {
-                        account.incoming.startTLS = false
-                        account.incoming.port = account.kind.port
-                    }
-                    serverField("Incoming server",host:$account.incoming.host,example:"mail.example.com")
-                        .accessibilityIdentifier("host")
-                    if account.kind != .jmap {
-                        serverField("SMTP server",host:$account.smtp.host,example:"smtp.example.com")
-                            .accessibilityIdentifier("smtpHost")
-                    }
-                    DisclosureGroup("Advanced settings",isExpanded:$advanced) {
-                        TextField("Account label",text:$account.label,prompt:Text("Account label").foregroundStyle(Color.detail))
-                        TextField("Username",text:$account.username,prompt:Text("Use email address").foregroundStyle(Color.detail)).addressInput()
-                        EndpointFields(endpoint:$account.incoming, kind:account.kind)
-                        if account.kind != .jmap {
-                            EndpointFields(endpoint:$account.smtp, kind:nil)
-                            Toggle("Separate SMTP login",isOn:$account.separateLogin)
-                            if account.separateLogin {
-                                TextField("SMTP username",text:$account.smtpUser,prompt:Text("SMTP username").foregroundStyle(Color.detail)).addressInput()
-                                SecureField("SMTP password",text:$secrets.outgoing,prompt:Text("SMTP password").foregroundStyle(Color.detail))
-                            }
-                            if account.kind == .imap { Toggle("Save a copy in Sent",isOn:$account.saveSent) }
-                        }
-                    }
-                } footer: {
-                    if account.kind == .pop {
-                        Text("POP3 reads the inbox only. Stars and read status stay on this device.").foregroundStyle(Color.detail)
-                    } else if account.kind == .jmap {
-                        Text("For solidMailer, use the mail server hostname.").foregroundStyle(Color.detail)
-                    } else if !account.separateLogin {
-                        Text("The same login is used for both servers.").foregroundStyle(Color.detail)
-                    }
-                }
-                if let error { Feedback(text:error) }
-                Section {
-                    Button(action:connect) {
-                        HStack {
-                            Spacer()
-                            if busy { ProgressView().tint(.white) }
-                            Text(busy ? String(localized:"Connecting…") : String(localized:"Add account")).fontWeight(.semibold)
-                            Spacer()
-                        }.frame(minHeight:32).foregroundStyle(.white)
-                    }.disabled(busy).listRowBackground(Color.pine).accessibilityIdentifier("connect")
-                }
-                if first {
-                    NavigationLink("About solidMailer") { About() }
-                        .listRowBackground(Color.clear).font(.footnote)
+                if restored {
+                    fields
+                } else if let error {
+                    Feedback(text:error)
+                    Button("Try again") { restore() }
+                    Button("Clear saved setup",role:.destructive) { clearing = true }
                 }
             }
             .disabled(busy)
+            .onAppear { restore() }
+            .onChange(of:phase) {
+                if phase == .active { restore() } else { remember() }
+            }
+            .onDisappear { remember() }
+            .task(id:setup) {
+                do { try await Task.sleep(for:.milliseconds(250)) } catch { return }
+                remember()
+            }
+            .confirmationDialog("Clear saved setup?",isPresented:$clearing,titleVisibility:.visible) {
+                Button("Clear saved setup",role:.destructive) { clear() }
+            }
+            .sensoryFeedback(.error,trigger:error) { _, value in value != nil }
             .scrollDismissesKeyboard(.interactively)
             .listSectionSpacing(.compact)
             .toolbar(first ? .hidden : .visible,for:.navigationBar)
@@ -108,6 +56,87 @@ struct AddAccount: View {
         }
     }
 
+    @ViewBuilder private var fields: some View {
+        if first {
+            Section {
+                HStack(spacing:8) {
+                    VStack(alignment:.leading,spacing:8) {
+                        Wordmark()
+                        Text("Add your mailbox").font(.title2.bold()).fixedSize(horizontal:false,vertical:true)
+                    }
+                    Spacer(minLength:0)
+                    if !type.isAccessibilitySize {
+                        Image("flight").resizable().scaledToFit().frame(width:66).accessibilityHidden(true)
+                    }
+                }
+            }.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top:6,leading:0,bottom:3,trailing:0))
+        }
+        Section {
+            TextField("Email address",text:$setup.account.email,prompt:Text("Email address").foregroundStyle(Color.detail)).addressInput().textContentType(.username)
+                .accessibilityIdentifier("email")
+            PasswordField("Password",text:$setup.secrets.password,id:"password").id(setup.account.id)
+            TextField("Your name",text:$setup.account.name,prompt:Text("Your name").foregroundStyle(Color.detail)).textContentType(.name)
+        } footer: {
+            Text("Use an app password if your provider requires one.").foregroundStyle(Color.detail)
+        }
+        Section {
+            Picker("Protocol",selection:protocolChoice) {
+                ForEach(MailKind.allCases) { kind in Text(verbatim:kind.title).tag(kind) }
+            }
+            serverField("Incoming server",host:$setup.account.incoming.host,example:"mail.example.com")
+                .accessibilityIdentifier("host")
+            if setup.account.kind != .jmap {
+                serverField("SMTP server",host:$setup.account.smtp.host,example:"smtp.example.com")
+                    .accessibilityIdentifier("smtpHost")
+            }
+            DisclosureGroup("Advanced settings",isExpanded:$setup.advanced) {
+                TextField("Account label",text:$setup.account.label,prompt:Text("Account label").foregroundStyle(Color.detail))
+                TextField("Username",text:$setup.account.username,prompt:Text("Use email address").foregroundStyle(Color.detail)).addressInput()
+                EndpointFields(endpoint:$setup.account.incoming, kind:setup.account.kind)
+                if setup.account.kind != .jmap {
+                    EndpointFields(endpoint:$setup.account.smtp, kind:nil)
+                    Toggle("Separate SMTP login",isOn:$setup.account.separateLogin)
+                    if setup.account.separateLogin {
+                        TextField("SMTP username",text:$setup.account.smtpUser,prompt:Text("SMTP username").foregroundStyle(Color.detail)).addressInput()
+                        PasswordField("SMTP password",text:$setup.secrets.outgoing,id:"smtp-password")
+                    }
+                    if setup.account.kind == .imap { Toggle("Save a copy in Sent",isOn:$setup.account.saveSent) }
+                }
+            }
+        } footer: {
+            if setup.account.kind == .pop {
+                Text("POP3 reads the inbox only. Stars and read status stay on this device.").foregroundStyle(Color.detail)
+            } else if setup.account.kind == .jmap {
+                Text("For solidMailer, use the mail server hostname.").foregroundStyle(Color.detail)
+            } else if !setup.account.separateLogin {
+                Text("The same login is used for both servers.").foregroundStyle(Color.detail)
+            }
+        }
+        if let error { Feedback(text:error) }
+        Section {
+            Button(action:connect) {
+                HStack {
+                    Spacer()
+                    if busy { ProgressView().tint(.white) }
+                    Text(busy ? String(localized:"Connecting…") : String(localized:"Add account")).fontWeight(.semibold)
+                    Spacer()
+                }.frame(minHeight:32).foregroundStyle(.white)
+            }.disabled(busy).listRowBackground(Color.pine).accessibilityIdentifier("connect")
+        }
+        if !setup.empty {
+            Section {
+                Button("Clear saved setup",role:.destructive) { clearing = true }
+                    .accessibilityIdentifier("clear-setup")
+            } footer: {
+                Text("Setup is saved in this device’s Keychain until you connect.").foregroundStyle(Color.detail)
+            }
+        }
+        if first {
+            NavigationLink("About solidMailer") { About() }
+                .listRowBackground(Color.clear).font(.footnote)
+        }
+    }
+
     private func serverField(_ label: LocalizedStringKey,host: Binding<String>,example: String) -> some View {
         VStack(alignment:.leading,spacing:3) {
             Text(label).font(.caption.weight(.medium)).foregroundStyle(Color.detail)
@@ -115,18 +144,106 @@ struct AddAccount: View {
         }
     }
 
+    // Only a deliberate change of protocol should reset a restored port or STARTTLS choice.
+    private var protocolChoice: Binding<MailKind> {
+        Binding(get:{ setup.account.kind },set:{ kind in
+            guard kind != setup.account.kind else { return }
+            setup.account.kind = kind
+            setup.account.incoming.startTLS = false
+            setup.account.incoming.port = kind.port
+        })
+    }
+
+    private func restore() {
+        guard !restored else { return }
+        do {
+            saved = try store.unfinishedSetup()
+            if let saved { setup = saved }
+            restored = true
+            error = nil
+        } catch { self.error = MailStore.describe(error) }
+    }
+
+    private func remember() {
+        guard restored, saved != setup, !(setup.empty && saved == nil) else { return }
+        do {
+            try store.saveSetup(setup)
+            saved = setup.empty ? nil : setup
+        } catch { self.error = MailStore.describe(error) }
+    }
+
+    private func clear() {
+        do {
+            try store.saveSetup(nil)
+            saved = nil
+            setup = AccountSetup()
+            restored = true
+            error = nil
+        } catch { self.error = MailStore.describe(error) }
+    }
+
     private func connect() {
+        remember()
         busy = true
         error = nil
         Task {
             defer { busy = false }
             do {
-                let input = Credentials(password:secrets.password,
-                                        outgoing:account.kind != .jmap && account.separateLogin ? secrets.outgoing : "")
-                try await store.add(account,credentials:input)
+                let input = Credentials(password:setup.secrets.password,
+                                        outgoing:setup.account.kind != .jmap && setup.account.separateLogin ? setup.secrets.outgoing : "")
+                try await store.add(setup.account,credentials:input)
                 if !first { dismiss() }
             } catch { self.error = MailStore.describe(error) }
         }
+    }
+}
+
+private struct PasswordField: View {
+    private enum Entry { case masked, visible }
+    @Environment(\.scenePhase) private var phase
+    @FocusState private var focus: Entry?
+    @Binding private var text: String
+    @State private var revealed = false
+    private let title: LocalizedStringKey
+    private let id: String
+
+    init(_ title: LocalizedStringKey,text: Binding<String>,id: String) {
+        self.title = title
+        self._text = text
+        self.id = id
+    }
+
+    var body: some View {
+        let prompt = Text(title).foregroundStyle(Color.detail)
+        HStack(spacing:4) {
+            Group {
+                if revealed && phase == .active {
+                    TextField(title,text:$text,prompt:prompt).focused($focus,equals:.visible)
+                } else {
+                    SecureField(title,text:$text,prompt:prompt).focused($focus,equals:.masked)
+                }
+            }
+            .textContentType(.password)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .privacySensitive()
+            .accessibilityIdentifier(id)
+
+            Button {
+                let editing = focus != nil
+                revealed.toggle()
+                if editing { focus = revealed ? .visible : .masked }
+            } label: {
+                Image(systemName:revealed ? "eye.slash" : "eye")
+                    .font(.body).frame(minWidth:44,minHeight:44).contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(revealed ? String(localized:"Hide password") : String(localized:"Show password"))
+            .accessibilityIdentifier(id+"-visibility")
+        }
+        .sensoryFeedback(.selection,trigger:revealed) { _, _ in phase == .active }
+        .onChange(of:phase) { if phase != .active { revealed = false } }
+        .onDisappear { revealed = false }
     }
 }
 
@@ -219,10 +336,10 @@ private struct EditAccount: View {
             Section {
                 LabeledContent("Protocol",value:edit.kind.title)
                 LabeledContent("Incoming server",value:edit.incoming.host+":"+String(edit.incoming.port))
-                SecureField("New app password",text:$password,prompt:Text("New app password").foregroundStyle(Color.detail))
+                PasswordField("New app password",text:$password,id:"new-password")
                 if edit.kind != .jmap {
                     LabeledContent("SMTP server",value:edit.smtp.host+":"+String(edit.smtp.port))
-                    if edit.separateLogin { SecureField("SMTP password",text:$outgoing,prompt:Text("SMTP password").foregroundStyle(Color.detail)) }
+                    if edit.separateLogin { PasswordField("SMTP password",text:$outgoing,id:"smtp-password") }
                     if edit.kind == .imap { Toggle("Save a copy in Sent",isOn:$edit.saveSent) }
                 }
             } footer: { Text("Leave passwords empty to keep them unchanged.").foregroundStyle(Color.detail) }
@@ -230,6 +347,8 @@ private struct EditAccount: View {
             Button("Remove account",role:.destructive) { confirming = true }
         }
         .disabled(busy)
+        .sensoryFeedback(.error,trigger:problem) { _, value in value != nil }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Account")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

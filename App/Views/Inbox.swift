@@ -29,6 +29,9 @@ struct MailWindow: View {
             }
         }
         .navigationSplitViewStyle(.balanced)
+        .sensoryFeedback(.selection,trigger:store.scope) { _, new in new != nil }
+        .sensoryFeedback(.success,trigger:store.notice) { _, value in value != nil }
+        .sensoryFeedback(.warning,trigger:store.alert) { _, value in value != nil }
         .onChange(of:store.scope) { if store.scope != nil { column = .content } }
         .onChange(of:store.selection) { column = store.selection == nil ? .content : .detail }
         .sheet(isPresented:$settings) { Settings() }

@@ -48,9 +48,12 @@ final class MailStore {
     @ObservationIgnored private var loadID = UUID()
     @ObservationIgnored private var revision = [Location:Int]()
     @ObservationIgnored private let vault: Vault
+    @ObservationIgnored private let setupKey: String
     @ObservationIgnored private let fixture: (any MailTransport)?
 
-    init(vault: Vault = Vault(), fixture: (any MailTransport)? = nil, accounts: [Account] = []) {
+    init(vault: Vault = Vault(), fixture: (any MailTransport)? = nil, accounts: [Account] = [],
+         setupKey: String = "current") {
+        self.setupKey = setupKey
         self.vault = vault
         self.fixture = fixture
         if fixture != nil {
@@ -129,6 +132,22 @@ final class MailStore {
         return try transport(for:owner)
     }
 
+    func unfinishedSetup() throws -> AccountSetup? {
+        guard fixture == nil, let setup = try Keychain.setup(setupKey) else { return nil }
+        // Recover if the app quit between committing the account and cleanup.
+        guard account(setup.account.id) == nil else {
+            try Keychain.saveSetup(nil,key:setupKey)
+            return nil
+        }
+        return setup
+    }
+
+    func saveSetup(_ value: AccountSetup?) throws {
+        guard fixture == nil else { return }
+        if let value, account(value.account.id) != nil { return }
+        try Keychain.saveSetup(value,key:setupKey)
+    }
+
     func add(_ input: Account, credentials: Credentials) async throws {
         guard fixture == nil else { throw MailIssue.unsupported }
         let a = try input.validated(credentials)
@@ -140,7 +159,7 @@ final class MailStore {
         }
         try await client.verifySending()
         try Task.checkCancellation()
-        guard !data.accounts.contains(where:{ $0.email.caseInsensitiveCompare(a.email) == .orderedSame &&
+        guard account(a.id) == nil, !data.accounts.contains(where:{ $0.email.caseInsensitiveCompare(a.email) == .orderedSame &&
             $0.incoming == a.incoming && $0.kind == a.kind }) else { throw MailIssue.changed }
         let previous = data
         try Keychain.set(credentials,for:a.id)
@@ -151,6 +170,11 @@ final class MailStore {
             try? Keychain.remove(a.id)
             throw error
         }
+        // The account and its credentials are committed. Remove only its own
+        // temporary setup before an inbox refresh can block or be cancelled.
+        do {
+            if try Keychain.setup(setupKey)?.account.id == a.id { try Keychain.saveSetup(nil,key:setupKey) }
+        } catch { alert = MailIssue.storage.localizedDescription }
         scope = .all
         await refresh()
     }

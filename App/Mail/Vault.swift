@@ -1,15 +1,27 @@
 import Foundation
 import Security
 
+// A single unfinished setup has a separate Keychain entry. It never becomes a
+// configured account until both incoming and outgoing authentication succeed.
+struct AccountSetup: Codable, Equatable {
+    var account = Account()
+    var secrets = Credentials()
+    var advanced = false
+
+    var empty: Bool {
+        account == Account(id:account.id) && secrets == Credentials()
+    }
+}
+
 enum Keychain {
-    private static func query(_ id: UUID) -> Fields {
+    private static func query(_ name: String) -> Fields {
         [kSecClass as String:kSecClassGenericPassword, kSecAttrService as String:"dev.solidmailer.ios.accounts",
-         kSecAttrAccount as String:id.uuidString]
+         kSecAttrAccount as String:name]
     }
 
-    static func set(_ credentials: Credentials, for id: UUID) throws {
-        let key = query(id)
-        let values: Fields = [kSecValueData as String:try JSONEncoder().encode(credentials),
+    private static func write<T: Encodable>(_ value: T, name: String) throws {
+        let key = query(name)
+        let values: Fields = [kSecValueData as String:try JSONEncoder().encode(value),
                               kSecAttrAccessible as String:kSecAttrAccessibleWhenUnlockedThisDeviceOnly]
         var status = SecItemUpdate(key as CFDictionary, values as CFDictionary)
         if status == errSecItemNotFound {
@@ -18,19 +30,40 @@ enum Keychain {
         guard status == errSecSuccess else { throw MailIssue.storage }
     }
 
-    static func read(_ id: UUID) throws -> Credentials {
-        var q = query(id)
+    private static func load<T: Decodable>(_ name: String, as type: T.Type) throws -> T? {
+        var q = query(name)
         q[kSecReturnData as String] = true
         var item: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &item) == errSecSuccess,
-              let data = item as? Data, let value = try? JSONDecoder().decode(Credentials.self, from:data)
-        else { throw MailIssue.storage }
+        let status = SecItemCopyMatching(q as CFDictionary, &item)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = item as? Data,
+              let value = try? JSONDecoder().decode(type,from:data) else { throw MailIssue.storage }
         return value
     }
 
-    static func remove(_ id: UUID) throws {
-        let code = SecItemDelete(query(id) as CFDictionary)
+    private static func delete(_ name: String) throws {
+        let code = SecItemDelete(query(name) as CFDictionary)
         guard code == errSecSuccess || code == errSecItemNotFound else { throw MailIssue.storage }
+    }
+
+    static func set(_ credentials: Credentials, for id: UUID) throws {
+        try write(credentials,name:id.uuidString)
+    }
+
+    static func read(_ id: UUID) throws -> Credentials {
+        guard let value = try load(id.uuidString,as:Credentials.self) else { throw MailIssue.storage }
+        return value
+    }
+
+    static func remove(_ id: UUID) throws { try delete(id.uuidString) }
+
+    static func setup(_ key: String) throws -> AccountSetup? {
+        try load("setup."+key,as:AccountSetup.self)
+    }
+
+    static func saveSetup(_ setup: AccountSetup?, key: String) throws {
+        if let setup, !setup.empty { try write(setup,name:"setup."+key) }
+        else { try delete("setup."+key) }
     }
 }
 

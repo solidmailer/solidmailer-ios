@@ -76,6 +76,8 @@ struct Compose: View {
                 }
                 .padding().disabled(sending)
             }
+            .sensoryFeedback(.error,trigger:problem) { _, value in value != nil }
+            .sensoryFeedback(.warning,trigger:retry) { _, shown in shown }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("New message")
             .navigationBarTitleDisplayMode(.inline)

@@ -16,6 +16,8 @@ Enter your email address and mailbox password or app password. Choose the protoc
 | IMAP | TLS on 993 or STARTTLS on 143 | SMTP over TLS on 465 or STARTTLS on 587 |
 | POP3 | TLS on 995 or STARTTLS on 110 | SMTP over TLS on 465 or STARTTLS on 587 |
 
+You can leave setup and resume later. The latest settings and passwords for one unfinished account stay in this device’s Keychain until you connect or choose **Clear saved setup**. The eye button shows or hides a password. It starts hidden each time.
+
 For **solidMailer**, enter the mail server hostname and choose JMAP. Generate an [app password](https://github.com/solidmailer/solidmailer/blob/main/docs/CLIENT-ACCESS.md) with JMAP access. The administrator REST API can stay disabled.
 
 For IMAP or POP3, confirm both server names before connecting. By default the SMTP server receives the same login. Use **Advanced settings** for custom ports, another username or separate SMTP credentials. Turn off **Save a copy in Sent** if your provider already saves outgoing messages.
@@ -24,6 +26,7 @@ For IMAP or POP3, confirm both server names before connecting. By default the SM
 - Pull to refresh. Filter unread or starred messages and search loaded headers and previews. Load older mail to expand the search.
 - Open a message to reply, reply all, forward or save attachments to Files. Swipe a row for read status, starring, archiving or trash where supported.
 - Compose with a sender picker, Cc, Bcc, attachments and account signatures. Unsent drafts are saved locally. Removing an account removes its local drafts.
+- If a send is interrupted, check Sent before confirming a retry. The warning survives an app restart.
 - English is the default. Choose German in iOS language settings. Translations live in the [String Catalog](App/Resources/Localizable.xcstrings).
 
 ## Privacy and current limits

@@ -385,6 +385,38 @@
         }
       }
     },
+    "Clear saved setup": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear saved setup"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gespeicherte Eingaben löschen"
+          }
+        }
+      }
+    },
+    "Clear saved setup?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear saved setup?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gespeicherte Eingaben löschen?"
+          }
+        }
+      }
+    },
     "Compose": {
       "localizations": {
         "en": {
@@ -653,6 +685,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Von"
+          }
+        }
+      }
+    },
+    "Hide password": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide password"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passwort ausblenden"
           }
         }
       }
@@ -1105,18 +1153,18 @@
         }
       }
     },
-    "Password or app password": {
+    "Password": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Password or app password"
+            "value": "Password"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Passwort oder App-Passwort"
+            "value": "Passwort"
           }
         }
       }
@@ -1597,6 +1645,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Einstellungen"
+          }
+        }
+      }
+    },
+    "Setup is saved in this device’s Keychain until you connect.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Setup is saved in this device’s Keychain until you connect."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bis zur Verbindung bleiben deine Angaben im Schlüsselbund dieses Geräts gespeichert."
+          }
+        }
+      }
+    },
+    "Show password": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show password"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passwort anzeigen"
           }
         }
       }

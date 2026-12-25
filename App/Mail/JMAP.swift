@@ -85,7 +85,10 @@ private final class JMAPResponse: NSObject, URLSessionDataDelegate, @unchecked S
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        if let error { result.finish(throwing:error) }
+        // Foundation can detect a truncated HTTP body before the response callback.
+        if let response = task.response, response.expectedContentLength > limit {
+            result.finish(throwing:MailIssue.size)
+        } else if let error { result.finish(throwing:error) }
         else { result.yield(data); result.finish() }
     }
 }

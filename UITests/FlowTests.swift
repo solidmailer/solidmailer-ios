@@ -15,6 +15,7 @@ final class FlowTests: XCTestCase {
         app.launchArguments = ["-AppleLanguages","("+language+")","-AppleLocale",language == "de" ? "de_DE" : "en_US"]
         if large { app.launchArguments += ["-UIPreferredContentSizeCategoryName","UICTContentSizeCategoryXXXL"] }
         if sample { app.launchArguments.append("--sample-inboxes") }
+        else { app.launchArguments += ["--test-setup","--reset-test-setup"] }
         app.launch()
         return app
     }
@@ -24,7 +25,16 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Postfach hinzufügen"].waitForExistence(timeout:12))
         XCTAssertTrue(app.textFields["email"].exists)
         XCTAssertTrue(app.secureTextFields["password"].exists)
+        let toggle = app.buttons["password-visibility"].firstMatch
+        XCTAssertTrue(toggle.exists)
+        XCTAssertEqual(toggle.label,"Passwort anzeigen")
         snapshot("setup-de")
+        toggle.tap()
+        let visible = app.textFields["password"].firstMatch
+        XCTAssertTrue(visible.waitForExistence(timeout:8))
+        XCTAssertEqual(toggle.label,"Passwort ausblenden")
+        toggle.tap()
+        XCTAssertTrue(app.secureTextFields["password"].waitForExistence(timeout:8))
         app.terminate()
     }
 
@@ -33,6 +43,42 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Postfach hinzufügen"].waitForExistence(timeout:15))
         XCTAssertTrue(app.textFields["email"].exists)
         snapshot("setup-large-de")
+        app.terminate()
+    }
+
+    func testPasswordRoundTripAndKeyboardDismissal() {
+        let app = launch("en")
+        let toggle = app.buttons["password-visibility"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout:15))
+        toggle.tap()
+        let field = app.textFields["password"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout:8))
+        field.tap()
+        let keyboard = app.keyboards.firstMatch
+        // A fresh simulator may present the system typing tutorial above its keys.
+        let tutorial = app.buttons["Continue"].firstMatch
+        if tutorial.waitForExistence(timeout:5) && tutorial.isHittable { tutorial.tap() }
+        field.typeText("sample123")
+        XCTAssertEqual(field.value as? String,"sample123")
+        let keyboardWasVisible = keyboard.exists
+        app.staticTexts["Add your mailbox"].firstMatch.tap()
+        if keyboardWasVisible {
+            let hidden = NSPredicate(format:"exists == false")
+            let dismissed = XCTNSPredicateExpectation(predicate:hidden,object:keyboard)
+            XCTAssertEqual(XCTWaiter.wait(for:[dismissed],timeout:8),.completed)
+        }
+        toggle.tap()
+        XCTAssertTrue(app.secureTextFields["password"].waitForExistence(timeout:8))
+        toggle.tap()
+        XCTAssertTrue(field.waitForExistence(timeout:8))
+        XCTAssertEqual(field.value as? String,"sample123")
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "--reset-test-setup" }
+        app.launch()
+        XCTAssertTrue(app.secureTextFields["password"].waitForExistence(timeout:15))
+        toggle.tap()
+        XCTAssertTrue(field.waitForExistence(timeout:8))
+        XCTAssertEqual(field.value as? String,"sample123")
         app.terminate()
     }
 

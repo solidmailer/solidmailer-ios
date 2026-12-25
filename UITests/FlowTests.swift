@@ -48,7 +48,8 @@ final class FlowTests: XCTestCase {
         snapshot("reader")
         reply.tap()
         let send = app.buttons["send"].firstMatch
-        XCTAssertTrue(send.waitForExistence(timeout:6))
+        // The first keyboard activation on a new simulator can block accessibility queries.
+        XCTAssertTrue(send.waitForExistence(timeout:30))
         snapshot("reply")
         send.tap()
         XCTAssertTrue(app.staticTexts["notice"].firstMatch.waitForExistence(timeout:6))

@@ -17,7 +17,9 @@ jobs:
           - runner: xcode-27
             devices: duo
           - runner: macos-26
-            devices: tablet phone
+            devices: tablet
+          - runner: macos-26
+            devices: phone
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
     steps:
@@ -44,6 +46,6 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
-          name: Simulator-results-${{ matrix.runner }}
+          name: Simulator-results-${{ matrix.devices }}
           path: Screenshots/
           retention-days: 7

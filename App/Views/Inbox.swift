@@ -3,6 +3,8 @@ import SwiftUI
 struct MailWindow: View {
     @Environment(MailStore.self) private var store
     @Environment(\.scenePhase) private var phase
+    // A wide window can contain a compact column. Measure above NavigationSplitView.
+    @Environment(\.horizontalSizeClass) private var windowWidth
     @State private var column = NavigationSplitViewColumn.content
     @State private var settings = false
     @State private var adding = false
@@ -14,7 +16,7 @@ struct MailWindow: View {
             Sidebar(settings:$settings,adding:$adding)
                 .navigationSplitViewColumnWidth(min:240,ideal:265)
         } content: {
-            InboxView(settings:$settings,adding:$adding)
+            InboxView(wide:windowWidth == .regular,settings:$settings,adding:$adding)
                 .navigationSplitViewColumnWidth(min:300,ideal:370)
         } detail: {
             if let id = store.selection, let letter = store.message(id) {
@@ -107,7 +109,7 @@ private struct Sidebar: View {
 
 private struct InboxView: View {
     @Environment(MailStore.self) private var store
-    @Environment(\.horizontalSizeClass) private var width
+    let wide: Bool
     @Binding var settings: Bool
     @Binding var adding: Bool
     @State private var discard: Draft?
@@ -175,7 +177,7 @@ private struct InboxView: View {
     private var messageList: some View {
         @Bindable var store = store
         let rows = store.messages
-        let selection: Binding<MessageID?>? = width == .regular ? nil : $store.selection
+        let selection: Binding<MessageID?>? = wide ? nil : $store.selection
         return List(selection:selection) {
             ForEach(store.data.accounts) { owner in
                 if let failure = store.failures[owner.id], store.currentAccount == nil || store.currentAccount?.id == owner.id {
@@ -223,7 +225,7 @@ private struct InboxView: View {
     }
 
     @ViewBuilder private func row(_ item: Letter) -> some View {
-        if width == .regular {
+        if wide {
             // Keep selection inside the content column, including under a floating sidebar.
             let selected = store.selection == item.id
             Button { store.selection = item.id } label: {

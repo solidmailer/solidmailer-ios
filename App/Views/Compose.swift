@@ -86,9 +86,11 @@ struct Compose: View {
                         if draft.empty { discard() } else { confirming = true }
                     }.disabled(sending || importingFiles).accessibilityIdentifier("cancel")
                 }
-                ToolbarItemGroup(placement:.confirmationAction) {
+                ToolbarItem(placement:.primaryAction) {
                     Button { importing = true } label: { Label("Attach file",systemImage:"paperclip") }
                         .disabled(sending || importingFiles)
+                }
+                ToolbarItem(placement:.confirmationAction) {
                     if sending || importingFiles { ProgressView() }
                     else {
                         Button {

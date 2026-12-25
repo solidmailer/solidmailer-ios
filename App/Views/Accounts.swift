@@ -91,7 +91,10 @@ struct AddAccount: View {
             }
             .disabled(busy)
             .scrollDismissesKeyboard(.interactively)
-            .scrollContentBackground(.hidden).background(Color.mist)
+            .scrollContentBackground(.hidden)
+            .frame(maxWidth:first ? 600 : .infinity)
+            .frame(maxWidth:.infinity)
+            .background(Color.mist)
             .navigationTitle(first ? "" : String(localized:"Add account"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

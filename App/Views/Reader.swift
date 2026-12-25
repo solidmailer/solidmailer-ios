@@ -144,7 +144,7 @@ struct Reader: View {
                         }.accessibilityHint("Save to Files")
                     }
                     ViewThatFits(in:.horizontal) {
-                        HStack(spacing:18) { responseButtons(content) }
+                        HStack(spacing:8) { responseButtons(content) }.font(.subheadline)
                         VStack(alignment:.leading,spacing:12) { responseButtons(content) }
                     }.buttonStyle(.bordered)
                 } else if let error {

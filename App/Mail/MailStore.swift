@@ -125,6 +125,7 @@ final class MailStore {
     }
 
     func add(_ input: Account, credentials: Credentials) async throws {
+        guard fixture == nil else { throw MailIssue.unsupported }
         let a = try input.validated(credentials)
         let client = MailService.connect(a,credentials)
         let list = try await client.folders()
@@ -156,6 +157,7 @@ final class MailStore {
         guard a.name.safeHeader && a.label.safeHeader else { throw MailIssue.header }
         var previousCredentials: Credentials?
         if !newPassword.isEmpty || !outgoing.isEmpty {
+            guard fixture == nil else { throw MailIssue.unsupported }
             var credentials = try Keychain.read(a.id)
             previousCredentials = credentials
             if !newPassword.isEmpty { credentials.password = newPassword }

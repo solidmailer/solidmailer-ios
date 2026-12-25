@@ -107,6 +107,7 @@ private struct Sidebar: View {
 
 private struct InboxView: View {
     @Environment(MailStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var width
     @Binding var settings: Bool
     @Binding var adding: Bool
     @State private var discard: Draft?
@@ -174,7 +175,8 @@ private struct InboxView: View {
     private var messageList: some View {
         @Bindable var store = store
         let rows = store.messages
-        return List(selection:$store.selection) {
+        let selection: Binding<MessageID?>? = width == .regular ? nil : $store.selection
+        return List(selection:selection) {
             ForEach(store.data.accounts) { owner in
                 if let failure = store.failures[owner.id], store.currentAccount == nil || store.currentAccount?.id == owner.id {
                     Button { Task { await store.refresh() } } label: {
@@ -191,9 +193,7 @@ private struct InboxView: View {
                 }
             }
             ForEach(rows) { item in
-                NavigationLink(value:item.id) {
-                    MessageRow(letter:item)
-                }
+                row(item)
                 .accessibilityIdentifier("letter-"+item.id.remote)
                 .swipeActions(edge:.leading) { ReadButton(letter:item) }
                 .swipeActions(edge:.trailing,allowsFullSwipe:false) {
@@ -206,7 +206,6 @@ private struct InboxView: View {
                     StarButton(letter:item)
                     MoveMenu(letter:item)
                 }
-                .listRowInsets(EdgeInsets(top:13,leading:14,bottom:13,trailing:12))
             }
             if store.refreshing {
                 HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
@@ -221,6 +220,27 @@ private struct InboxView: View {
             }
         }
         .refreshable { await store.refresh() }
+    }
+
+    @ViewBuilder private func row(_ item: Letter) -> some View {
+        if width == .regular {
+            // Keep selection inside the content column, including under a floating sidebar.
+            let selected = store.selection == item.id
+            Button { store.selection = item.id } label: {
+                MessageRow(letter:item)
+                    .padding(.horizontal,9).padding(.vertical,11)
+                    .frame(maxWidth:.infinity,alignment:.leading)
+                    .background(selected ? Color.brand.opacity(0.13) : Color.clear,
+                                in:RoundedRectangle(cornerRadius:16))
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .listRowInsets(EdgeInsets(top:3,leading:6,bottom:3,trailing:6))
+        } else {
+            NavigationLink(value:item.id) { MessageRow(letter:item) }
+                .listRowInsets(EdgeInsets(top:13,leading:14,bottom:13,trailing:12))
+        }
     }
 
     private var draftList: some View {
@@ -269,12 +289,14 @@ private struct MessageRow: View {
                     Text(verbatim:sender).font(.body.weight(letter.seen ? .medium : .bold)).foregroundStyle(.primary).lineLimit(1)
                     Spacer(minLength:2)
                     if letter.starred { Image(systemName:"star.fill").foregroundStyle(.orange).accessibilityLabel("Starred") }
-                    if letter.attached { Image(systemName:"paperclip").accessibilityLabel("Attachment") }
+                    if letter.attached {
+                        Image(systemName:"paperclip").foregroundStyle(.secondary).accessibilityLabel("Attachment")
+                    }
                     if letter.date != .distantPast {
                         Text(letter.date,format:Calendar.current.isDateInToday(letter.date) ?
-                            .dateTime.hour().minute() : .dateTime.day().month(.abbreviated))
+                            .dateTime.hour().minute() : .dateTime.day().month(.abbreviated)).foregroundStyle(.secondary)
                     }
-                }.font(.caption).foregroundStyle(.secondary)
+                }.font(.caption)
                 Text(verbatim:letter.title).font(.subheadline.weight(letter.seen ? .regular : .semibold)).lineLimit(2)
                 if !letter.snippet.isEmpty {
                     Text(verbatim:letter.snippet).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)

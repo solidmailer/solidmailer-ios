@@ -15,6 +15,14 @@ fi
 # Only these pinned source dependencies are needed for Apple's SDKs.
 git -C "$mc" submodule update --init --depth 1 --jobs 3 deps/ctemplate deps/tidy-html5 deps/libetpan
 git -C "$mc/deps/libetpan" submodule update --init --depth 1 dependencies/submodules/json-c
+# Xcode 27 requires a default language for the dependency's localized resources.
+python3 - <<'FIX'
+from pathlib import Path
+manifest = Path(".deps/MailCore2/Package.swift")
+source = manifest.read_text()
+if 'defaultLocalization:' not in source:
+    manifest.write_text(source.replace('name: "MailCore2",', 'name: "MailCore2", defaultLocalization: "en",', 1))
+FIX
 if [[ ! -x .deps/xcodegen/bin/xcodegen ]]; then
     curl -fsSL --retry 3 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o .deps/xcodegen.zip
     echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  .deps/xcodegen.zip" | shasum -a 256 -c -

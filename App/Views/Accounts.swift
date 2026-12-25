@@ -258,3 +258,11 @@ private struct About: View {
         }.navigationTitle("About solidMailer")
     }
 }
+
+#if DEBUG
+#Preview("Add account") {
+    AddAccount(first:true)
+        .environment(MailStore(fixture:SampleMail()))
+        .tint(.brand)
+}
+#endif

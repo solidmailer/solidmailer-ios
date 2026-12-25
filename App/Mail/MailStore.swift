@@ -44,7 +44,7 @@ final class MailStore {
     var draft: Draft?
     var failures = [UUID:String]()
     @ObservationIgnored private var loadID = UUID()
-    @ObservationIgnored private var revision = 0
+    @ObservationIgnored private var revision = [Location:Int]()
     @ObservationIgnored private let vault: Vault
     @ObservationIgnored private let fixture: (any MailTransport)?
 
@@ -143,7 +143,6 @@ final class MailStore {
             throw error
         }
         scope = .all
-        revision += 1
         await refresh()
     }
 
@@ -155,10 +154,13 @@ final class MailStore {
         a.signature = input.signature
         a.saveSent = input.saveSent
         guard a.name.safeHeader && a.label.safeHeader else { throw MailIssue.header }
+        var previousCredentials: Credentials?
         if !newPassword.isEmpty || !outgoing.isEmpty {
             var credentials = try Keychain.read(a.id)
+            previousCredentials = credentials
             if !newPassword.isEmpty { credentials.password = newPassword }
             if a.separateLogin && !outgoing.isEmpty { credentials.outgoing = outgoing }
+            _ = try a.validated(credentials)
             let client = MailService.connect(a,credentials)
             _ = try await client.folders()
             try await client.verifySending()
@@ -167,7 +169,11 @@ final class MailStore {
         }
         guard let index = data.accounts.firstIndex(where:{ $0.id == a.id }) else { throw MailIssue.changed }
         data.accounts[index] = a
-        do { try persist() } catch { data.accounts[index] = original; throw error }
+        do { try persist() } catch {
+            data.accounts[index] = original
+            if let previousCredentials { try Keychain.set(previousCredentials,for:a.id) }
+            throw error
+        }
     }
 
     func remove(_ owner: UUID) throws {
@@ -188,7 +194,7 @@ final class MailStore {
             throw error
         }
         loadID = UUID()
-        revision += 1
+        revision = revision.filter { $0.key.account != owner }
         refreshing = false
         extended = extended.filter { $0.account != owner }
         more = more.filter { $0.key.account != owner }
@@ -208,46 +214,61 @@ final class MailStore {
         refreshing = true
         defer { if loadID == generation { refreshing = false } }
         let owners = currentAccount.map { [$0] } ?? data.accounts
-        for a in owners {
-            guard generation == loadID, !Task.isCancelled else { return }
-            do {
-                let client = try transport(for:a)
-                if !older {
-                    let folders = try await client.folders()
-                    guard loadID == generation, !Task.isCancelled else { return }
-                    data.folders[a.id] = folders
+        // Start independent accounts together, keeping a bound on open connections.
+        await withTaskGroup(of:Void.self) { group in
+            var iterator = owners.makeIterator()
+            for _ in 0..<min(owners.count, 3) {
+                guard let next = iterator.next() else { break }
+                group.addTask { await self.refresh(next, older:older, generation:generation) }
+            }
+            while await group.next() != nil {
+                if generation != loadID || Task.isCancelled { group.cancelAll(); break }
+                if let next = iterator.next() {
+                    group.addTask { await self.refresh(next, older:older, generation:generation) }
                 }
-                let location: Location
-                if case .folder(let box) = scope { location = box }
-                else if let box = inbox(a.id) { location = box }
-                else { throw MailIssue.changed }
-                if older && more[location] == nil { continue }
-                let start = older ? more[location] ?? 0 : 0
-                let before = revision
-                let page = try await client.page(location,offset:start)
-                guard loadID == generation, !Task.isCancelled, account(a.id) != nil else { return }
-                if before != revision { continue }
-                var existing = Set<MessageID>()
-                let items = (older ? data.pages[location] ?? [] : []) + page.items
-                data.pages[location] = items.compactMap { item in
-                    guard existing.insert(item.id).inserted else { return nil }
-                    guard let flags = data.localFlags[item.id] else { return item }
-                    if flags.hidden { return nil }
-                    var copy = item
-                    copy.seen = flags.seen
-                    copy.starred = flags.starred
-                    return copy
-                }.sorted { $0.date > $1.date }
-                if older { extended.insert(location) } else { extended.remove(location) }
-                more[location] = page.next
-                failures[a.id] = nil
-            } catch is CancellationError { return }
-              catch {
-                if generation == loadID { failures[a.id] = Self.describe(error) }
             }
         }
         if generation == loadID {
             do { try persist() } catch { alert = Self.describe(error) }
+        }
+    }
+
+    private func refresh(_ a: Account, older: Bool, generation: UUID) async {
+        guard generation == loadID, !Task.isCancelled else { return }
+        do {
+            let client = try transport(for:a)
+            if !older {
+                let folders = try await client.folders()
+                guard loadID == generation, !Task.isCancelled else { return }
+                data.folders[a.id] = folders
+            }
+            let location: Location
+            if case .folder(let box) = scope { location = box }
+            else if let box = inbox(a.id) { location = box }
+            else { throw MailIssue.changed }
+            if older && more[location] == nil { return }
+            let start = older ? more[location] ?? 0 : 0
+            let before = revision[location]
+            let page = try await client.page(location,offset:start)
+            guard loadID == generation, !Task.isCancelled, account(a.id) != nil else { return }
+            if before != revision[location] { return }
+            var existing = Set<MessageID>()
+            let items = (older ? data.pages[location] ?? [] : []) + page.items
+            data.pages[location] = items.compactMap { item in
+                guard existing.insert(item.id).inserted else { return nil }
+                guard let flags = data.localFlags[item.id] else { return item }
+                if flags.hidden { return nil }
+                var copy = item
+                copy.seen = flags.seen
+                copy.starred = flags.starred
+                return copy
+            }.sorted { $0.date > $1.date }
+            if older { extended.insert(location) } else { extended.remove(location) }
+            more[location] = page.next
+            failures[a.id] = nil
+        } catch is CancellationError { return }
+          catch {
+            if generation == loadID { failures[a.id] = Self.describe(error) }
         }
     }
 
@@ -267,7 +288,7 @@ final class MailStore {
             if a.kind != .pop { try await transport(for:a).change(item,change) }
             guard let index = data.pages[box]?.firstIndex(where:{ $0.id == item.id }),
                   var value = data.pages[box]?[index] else { return }
-            revision += 1
+            revision[box,default:0] += 1
             var moved = false
             switch change {
             case .starred(let flag): value.starred = flag

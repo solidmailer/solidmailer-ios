@@ -12,6 +12,7 @@ final class AccountTests: XCTestCase {
             XCTAssertFalse(Endpoint(host: host).valid)
         }
         XCTAssertThrowsError(try owner.validated(Credentials()))
+        XCTAssertThrowsError(try owner.validated(Credentials(password:"secret\r\nNOOP")))
     }
 
     func testOriginBoundary() throws {

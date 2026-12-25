@@ -32,6 +32,11 @@ struct Compose: View {
                             Text(verbatim:owner.email).tag(owner.id)
                         }
                     }.pickerStyle(.menu).accessibilityIdentifier("sender")
+                        .onChange(of:draft.account) { old, new in
+                            if let previous = store.account(old), let current = store.account(new) {
+                                draft.updateSignature(from:previous.signature, to:current.signature)
+                            }
+                        }
                     Divider()
                     HStack {
                         TextField("To",text:$draft.to,axis:.vertical).addressInput().focused($focus,equals:.to)
@@ -61,8 +66,13 @@ struct Compose: View {
                             } label: { Label("Remove attachment",systemImage:"xmark.circle.fill").labelStyle(.iconOnly) }
                         }.font(.subheadline).padding(10).background(Color.mist,in:RoundedRectangle(cornerRadius:10))
                     }
-                    TextField("Write a message",text:$draft.body,axis:.vertical)
-                        .lineLimit(10...).focused($focus,equals:.body).accessibilityIdentifier("body")
+                    Group {
+                        if #available(iOS 18, *) {
+                            BodyField(text:$draft.body)
+                        } else {
+                            TextField("Write a message",text:$draft.body,axis:.vertical)
+                        }
+                    }.lineLimit(10...).focused($focus,equals:.body).accessibilityIdentifier("body")
                 }
                 .padding().disabled(sending)
             }
@@ -74,7 +84,7 @@ struct Compose: View {
                 ToolbarItem(placement:.cancellationAction) {
                     Button("Cancel") {
                         if draft.empty { discard() } else { confirming = true }
-                    }.disabled(sending).accessibilityIdentifier("cancel")
+                    }.disabled(sending || importingFiles).accessibilityIdentifier("cancel")
                 }
                 ToolbarItemGroup(placement:.confirmationAction) {
                     Button { importing = true } label: { Label("Attach file",systemImage:"paperclip") }
@@ -161,5 +171,19 @@ struct Compose: View {
             budget -= size
             return Attachment(name:url.lastPathComponent,type:values.contentType?.preferredMIMEType ?? "",data:data)
         }
+    }
+}
+
+@available(iOS 18, *)
+private struct BodyField: View {
+    @Binding var text: String
+    @State private var selection: TextSelection?
+
+    var body: some View {
+        TextField("Write a message",text:$text,selection:$selection,axis:.vertical)
+            .onAppear {
+                // Place the insertion point above prefilled signatures and quoted replies.
+                if text.hasPrefix("\n\n") { selection = TextSelection(insertionPoint:text.startIndex) }
+            }
     }
 }

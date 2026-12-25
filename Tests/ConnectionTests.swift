@@ -7,6 +7,30 @@ final class ConnectionTests: XCTestCase {
     func testIMAP() async throws { try await exercise(.imap, port:18993) }
     func testPOP() async throws { try await exercise(.pop, port:18995) }
 
+    @MainActor func testAddRestoreAndRemove() async throws {
+        let vault = Vault(directory:URL.temporaryDirectory.appending(path:UUID().uuidString))
+        let account = Account(email:"alex@example.test",incoming:Endpoint(host:"127.0.0.1",port:18443))
+        defer {
+            try? Keychain.remove(account.id)
+            try? FileManager.default.removeItem(at:vault.directory)
+        }
+        let store = MailStore(vault:vault)
+        do {
+            try await store.add(account,credentials:Credentials(password:"wrong"))
+            XCTFail("An invalid login must fail")
+        } catch { XCTAssertEqual(error as? MailIssue,.login) }
+        XCTAssertThrowsError(try Keychain.read(account.id))
+        XCTAssertTrue(store.data.accounts.isEmpty)
+        let valid = Credentials(password:"local-test-only")
+        try await store.add(account,credentials:valid)
+        let restored = MailStore(vault:vault)
+        XCTAssertEqual(restored.messages.first?.subject,"Local mail")
+        XCTAssertEqual(try Keychain.read(account.id),valid)
+        try restored.remove(account.id)
+        XCTAssertThrowsError(try Keychain.read(account.id))
+        XCTAssertTrue(MailStore(vault:vault).data.accounts.isEmpty)
+    }
+
     private func exercise(_ kind: MailKind, port: Int) async throws {
         let a = Account(email:"alex@example.test",kind:kind,incoming:Endpoint(host:"127.0.0.1",port:port),
                         smtp:Endpoint(host:"127.0.0.1",port:18465))

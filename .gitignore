@@ -1,5 +1,4 @@
 .DS_Store
-.deps/
 .build/
 DerivedData/
 *.xcuserstate
@@ -10,6 +9,5 @@ xcuserdata/
 *.ipa
 *.xcarchive
 .env
-/SolidMailer.xcodeproj/
 /Screenshots/
 __pycache__/

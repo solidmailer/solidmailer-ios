@@ -48,6 +48,15 @@ final class StateTests: XCTestCase {
         XCTAssertTrue(draft.bcc.isEmpty)
     }
 
+    func testSwitchSenderReplacesOnlyAnIntactSignature() {
+        var draft = Draft(account:UUID(),body:"Hello\n\nStudio\n\nNora wrote\n> Hi")
+        draft.updateSignature(from:"Studio",to:"Personal")
+        XCTAssertEqual(draft.body,"Hello\n\nPersonal\n\nNora wrote\n> Hi")
+        draft.body = "Hello\n\nPersonal edits"
+        draft.updateSignature(from:"Personal",to:"Studio")
+        XCTAssertEqual(draft.body,"Hello\n\nPersonal edits")
+    }
+
     func testProtectedDraftRoundTrip() throws {
         let vault = Vault(directory:URL.temporaryDirectory.appending(path:UUID().uuidString))
         defer { try? FileManager.default.removeItem(at:vault.directory) }
@@ -60,5 +69,39 @@ final class StateTests: XCTestCase {
         XCTAssertEqual(try vault.load().1,[draft])
         try vault.removeDraft(draft.id)
         XCTAssertTrue(try vault.load().1.isEmpty)
+    }
+}
+
+private actor PartialFailure: MailTransport {
+    let offline: UUID
+    private var active = 0
+    private(set) var maxActive = 0
+    init(offline: UUID) { self.offline = offline }
+
+    func folders() async throws -> [Folder] { [Folder(id:"inbox")] }
+    func page(_ location: Location, offset: Int) async throws -> MailPage {
+        active += 1
+        maxActive = max(active, maxActive)
+        defer { active -= 1 }
+        try await Task.sleep(for:.milliseconds(100))
+        if location.account == offline { throw MailIssue.network }
+        return MailPage(items:[Letter(id:MessageID(location:location,remote:"1"))],next:nil)
+    }
+    func verifySending() async throws {}
+    func read(_ letter: Letter) async throws -> Content { Content() }
+    func change(_ letter: Letter, _ change: Change) async throws {}
+    func send(_ delivery: Delivery, folders: [Folder]) async throws {}
+}
+
+extension StateTests {
+    @MainActor func testOfflineServerDoesNotBlockOtherInboxes() async throws {
+        let accounts = (0..<5).map { Account(email:"person"+String($0)+"@example.test") }
+        let transport = PartialFailure(offline:accounts[0].id)
+        let store = MailStore(fixture:transport,accounts:accounts)
+        await store.refresh()
+        XCTAssertEqual(store.messages.count,4)
+        XCTAssertEqual(Set(store.failures.keys),[accounts[0].id])
+        let peak = await transport.maxActive
+        XCTAssertTrue((2...3).contains(peak))
     }
 }

@@ -1,0 +1,661 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		14AA3EBD578D0A4AF9543877 /* SolidMailerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4C18A2DC0E5427C8D0D7F3F /* SolidMailerApp.swift */; };
+		2158ECA58010E263059CC68D /* Bridge.m in Sources */ = {isa = PBXBuildFile; fileRef = AB25736835B2D4F4FFAC97E3 /* Bridge.m */; };
+		28B498FA910391532DB528EB /* FlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9EF1F009CD2BB9C4265C368 /* FlowTests.swift */; };
+		3D4D90AF57C44ED6283694EC /* MailCore2 in Frameworks */ = {isa = PBXBuildFile; productRef = B2400A70006A18369C54498C /* MailCore2 */; };
+		5D5D10150FE95E8148E80510 /* Vault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 370F069300FD6BFFE3103BC6 /* Vault.swift */; };
+		754DEB369C920E556E478643 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5E117C136B2F24BD4E5E1B3B /* Assets.xcassets */; };
+		9652A20C13056117BC557251 /* Notices.txt in Resources */ = {isa = PBXBuildFile; fileRef = 861861FD5B3EAE17A2F943E7 /* Notices.txt */; };
+		B4AA72EB72AA8602E4F2AF94 /* JMAP.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDC5BC018EFA52F48E9FF857 /* JMAP.swift */; };
+		D482BBEED20115929E2A5BD0 /* MailStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFE1D66F0139858811B6A596 /* MailStore.swift */; };
+		D519846042AC0A3526871D65 /* Transport.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC1896BF85F64D4E8D803E41 /* Transport.swift */; };
+		E56A9ADD6AF8038E51A23D4D /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B522CD295B43A763991418B /* Models.swift */; };
+		ECB9DD2EABA76DC95BD16354 /* MailTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02F5A37292163EC905F3C7C8 /* MailTests.swift */; };
+		FBD82442C5F9AABC9DAABB69 /* AccountTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63A3E861F78E6C908B38EE28 /* AccountTests.swift */; };
+		28B3A38D019644CC930A961B /* Reader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50BB989E1791430492FCB478 /* Reader.swift */; };
+		385816DEF36D4B9AA82DBCCA /* Inbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = D49D36D83EB14021B494886B /* Inbox.swift */; };
+		EE5563915B96418F860F9590 /* Compose.swift in Sources */ = {isa = PBXBuildFile; fileRef = 755E94EF161B462688C0D70E /* Compose.swift */; };
+		BF4B523B967540F59D2350C8 /* Brand.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBF229DC3D9E46A384FBBFB7 /* Brand.swift */; };
+		66CC5CED055A47E8A711B150 /* Accounts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1593F5009983454E8068B090 /* Accounts.swift */; };
+		B93B6873615443A88A64C436 /* SampleMail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9098232B5ABF454E88B626B4 /* SampleMail.swift */; };
+		1493F47CA927482CA7AB4AF0 /* StateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2889BD1820A945E8A5489B46 /* StateTests.swift */; };
+		5FA9F3488D0B48AB9AB77918 /* ConnectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A183A0A5DF34BF0B8C13F3B /* ConnectionTests.swift */; };
+		8FC97537027C4479BA48B52B /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = D91BCB8185D1478CB5598230 /* Localizable.xcstrings */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		8C247E3B88D3B116463F39D5 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9827CAB41C4B33D347068577 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 63577F35D18EE5835C7B4ADB;
+			remoteInfo = SolidMailer;
+		};
+		F052A930739CCBFD3C9669F7 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9827CAB41C4B33D347068577 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 63577F35D18EE5835C7B4ADB;
+			remoteInfo = SolidMailer;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		02F5A37292163EC905F3C7C8 /* MailTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MailTests.swift; sourceTree = "<group>"; };
+		08AFEEC345D6160A332DC813 /* SolidMailer.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SolidMailer.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		0F62246A299988C0DE7F0CC4 /* MailCore2 */ = {isa = PBXFileReference; lastKnownFileType = folder; name = MailCore2; path = Vendor/MailCore2; sourceTree = SOURCE_ROOT; };
+		2E1BA907E757771D5E86D618 /* Bridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Bridge.h; sourceTree = "<group>"; };
+		370F069300FD6BFFE3103BC6 /* Vault.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Vault.swift; sourceTree = "<group>"; };
+		4B522CD295B43A763991418B /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		5E117C136B2F24BD4E5E1B3B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		63A3E861F78E6C908B38EE28 /* AccountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountTests.swift; sourceTree = "<group>"; };
+		7A3DD1AA68AEA48F966C45A5 /* MailTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MailTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		861861FD5B3EAE17A2F943E7 /* Notices.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = Notices.txt; sourceTree = "<group>"; };
+		AB25736835B2D4F4FFAC97E3 /* Bridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Bridge.m; sourceTree = "<group>"; };
+		AC1896BF85F64D4E8D803E41 /* Transport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Transport.swift; sourceTree = "<group>"; };
+		BDC5BC018EFA52F48E9FF857 /* JMAP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JMAP.swift; sourceTree = "<group>"; };
+		C4C18A2DC0E5427C8D0D7F3F /* SolidMailerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolidMailerApp.swift; sourceTree = "<group>"; };
+		E63ABA42A9B430000885B3E5 /* MailUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MailUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E9EF1F009CD2BB9C4265C368 /* FlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowTests.swift; sourceTree = "<group>"; };
+		FFE1D66F0139858811B6A596 /* MailStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MailStore.swift; sourceTree = "<group>"; };
+		50BB989E1791430492FCB478 /* Reader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reader.swift; sourceTree = "<group>"; };
+		D49D36D83EB14021B494886B /* Inbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Inbox.swift; sourceTree = "<group>"; };
+		755E94EF161B462688C0D70E /* Compose.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Compose.swift; sourceTree = "<group>"; };
+		BBF229DC3D9E46A384FBBFB7 /* Brand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Brand.swift; sourceTree = "<group>"; };
+		1593F5009983454E8068B090 /* Accounts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Accounts.swift; sourceTree = "<group>"; };
+		9098232B5ABF454E88B626B4 /* SampleMail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleMail.swift; sourceTree = "<group>"; };
+		2889BD1820A945E8A5489B46 /* StateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateTests.swift; sourceTree = "<group>"; };
+		2A183A0A5DF34BF0B8C13F3B /* ConnectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionTests.swift; sourceTree = "<group>"; };
+		D91BCB8185D1478CB5598230 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		FA497409A3A16AE37B9294AF /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3D4D90AF57C44ED6283694EC /* MailCore2 in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		2498BFC3A35E2E369AA15505 /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				E9EF1F009CD2BB9C4265C368 /* FlowTests.swift */,
+			);
+			path = UITests;
+			sourceTree = "<group>";
+		};
+		40C99313E922CFF4032B24D1 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				7A3DD1AA68AEA48F966C45A5 /* MailTests.xctest */,
+				E63ABA42A9B430000885B3E5 /* MailUITests.xctest */,
+				08AFEEC345D6160A332DC813 /* SolidMailer.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		50B883B30E8AB83F36DB1C32 /* Mail */ = {
+			isa = PBXGroup;
+			children = (
+				9098232B5ABF454E88B626B4 /* SampleMail.swift */,
+				2E1BA907E757771D5E86D618 /* Bridge.h */,
+				AB25736835B2D4F4FFAC97E3 /* Bridge.m */,
+				BDC5BC018EFA52F48E9FF857 /* JMAP.swift */,
+				FFE1D66F0139858811B6A596 /* MailStore.swift */,
+				4B522CD295B43A763991418B /* Models.swift */,
+				AC1896BF85F64D4E8D803E41 /* Transport.swift */,
+				370F069300FD6BFFE3103BC6 /* Vault.swift */,
+			);
+			path = Mail;
+			sourceTree = "<group>";
+		};
+		6945E3F85E1DC0B8E522ACA1 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				D91BCB8185D1478CB5598230 /* Localizable.xcstrings */,
+				5E117C136B2F24BD4E5E1B3B /* Assets.xcassets */,
+				861861FD5B3EAE17A2F943E7 /* Notices.txt */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		B3539A16A17A9A54C10A5E55 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				2A183A0A5DF34BF0B8C13F3B /* ConnectionTests.swift */,
+				2889BD1820A945E8A5489B46 /* StateTests.swift */,
+				63A3E861F78E6C908B38EE28 /* AccountTests.swift */,
+				02F5A37292163EC905F3C7C8 /* MailTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		E3ACB07376B4A43CBF8FEFCD = {
+			isa = PBXGroup;
+			children = (
+				F58BC7BEFDCEDB07190A514A /* App */,
+				F973EB1DD9E9BA03A7EF9DF5 /* Packages */,
+				B3539A16A17A9A54C10A5E55 /* Tests */,
+				2498BFC3A35E2E369AA15505 /* UITests */,
+				40C99313E922CFF4032B24D1 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		F58BC7BEFDCEDB07190A514A /* App */ = {
+			isa = PBXGroup;
+			children = (
+				C4C18A2DC0E5427C8D0D7F3F /* SolidMailerApp.swift */,
+				50B883B30E8AB83F36DB1C32 /* Mail */,
+				6945E3F85E1DC0B8E522ACA1 /* Resources */,
+				D5A1047C4A1F428A9C0F5396 /* Views */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		F973EB1DD9E9BA03A7EF9DF5 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				0F62246A299988C0DE7F0CC4 /* MailCore2 */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		D5A1047C4A1F428A9C0F5396 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				1593F5009983454E8068B090 /* Accounts.swift */,
+				BBF229DC3D9E46A384FBBFB7 /* Brand.swift */,
+				755E94EF161B462688C0D70E /* Compose.swift */,
+				D49D36D83EB14021B494886B /* Inbox.swift */,
+				50BB989E1791430492FCB478 /* Reader.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		1F57D743C005FF8FA27A23F6 /* MailUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FC34E06B95B5DB8C587BDD91 /* Build configuration list for PBXNativeTarget "MailUITests" */;
+			buildPhases = (
+				7A2A98F11FDDB02C399DE5CF /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A89DE3729AE01DC10C8DB6D1 /* PBXTargetDependency */,
+			);
+			name = MailUITests;
+			packageProductDependencies = (
+			);
+			productName = MailUITests;
+			productReference = E63ABA42A9B430000885B3E5 /* MailUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		63577F35D18EE5835C7B4ADB /* SolidMailer */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 49455242973A4D80C3C4861D /* Build configuration list for PBXNativeTarget "SolidMailer" */;
+			buildPhases = (
+				216607B960C1B27F917B4042 /* Sources */,
+				EDD43E07579674E5C894FA3A /* Resources */,
+				FA497409A3A16AE37B9294AF /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SolidMailer;
+			packageProductDependencies = (
+				B2400A70006A18369C54498C /* MailCore2 */,
+			);
+			productName = SolidMailer;
+			productReference = 08AFEEC345D6160A332DC813 /* SolidMailer.app */;
+			productType = "com.apple.product-type.application";
+		};
+		7A4CDCA2922151835C5C29BC /* MailTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 484118319A3E237B64F586F3 /* Build configuration list for PBXNativeTarget "MailTests" */;
+			buildPhases = (
+				25F7C15881A117CDEE008A87 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F631B905DB19F3C1DE4BBDAE /* PBXTargetDependency */,
+			);
+			name = MailTests;
+			packageProductDependencies = (
+			);
+			productName = MailTests;
+			productReference = 7A3DD1AA68AEA48F966C45A5 /* MailTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		9827CAB41C4B33D347068577 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					1F57D743C005FF8FA27A23F6 = {
+						ProvisioningStyle = Automatic;
+						TestTargetID = 63577F35D18EE5835C7B4ADB;
+					};
+					63577F35D18EE5835C7B4ADB = {
+						ProvisioningStyle = Automatic;
+					};
+					7A4CDCA2922151835C5C29BC = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 4B6C0C8181C27B6D75A08946 /* Build configuration list for PBXProject "SolidMailer" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+				de,
+			);
+			mainGroup = E3ACB07376B4A43CBF8FEFCD;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				E9BF85B7360F6B4614C66A4C /* XCLocalSwiftPackageReference "Vendor/MailCore2" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 40C99313E922CFF4032B24D1 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				63577F35D18EE5835C7B4ADB /* SolidMailer */,
+				7A4CDCA2922151835C5C29BC /* MailTests */,
+				1F57D743C005FF8FA27A23F6 /* MailUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		EDD43E07579674E5C894FA3A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				754DEB369C920E556E478643 /* Assets.xcassets in Resources */,
+				8FC97537027C4479BA48B52B /* Localizable.xcstrings in Resources */,
+				9652A20C13056117BC557251 /* Notices.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		216607B960C1B27F917B4042 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2158ECA58010E263059CC68D /* Bridge.m in Sources */,
+				66CC5CED055A47E8A711B150 /* Accounts.swift in Sources */,
+				BF4B523B967540F59D2350C8 /* Brand.swift in Sources */,
+				EE5563915B96418F860F9590 /* Compose.swift in Sources */,
+				385816DEF36D4B9AA82DBCCA /* Inbox.swift in Sources */,
+				28B3A38D019644CC930A961B /* Reader.swift in Sources */,
+				B4AA72EB72AA8602E4F2AF94 /* JMAP.swift in Sources */,
+				D482BBEED20115929E2A5BD0 /* MailStore.swift in Sources */,
+				E56A9ADD6AF8038E51A23D4D /* Models.swift in Sources */,
+				B93B6873615443A88A64C436 /* SampleMail.swift in Sources */,
+				14AA3EBD578D0A4AF9543877 /* SolidMailerApp.swift in Sources */,
+				D519846042AC0A3526871D65 /* Transport.swift in Sources */,
+				5D5D10150FE95E8148E80510 /* Vault.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		25F7C15881A117CDEE008A87 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FBD82442C5F9AABC9DAABB69 /* AccountTests.swift in Sources */,
+				5FA9F3488D0B48AB9AB77918 /* ConnectionTests.swift in Sources */,
+				ECB9DD2EABA76DC95BD16354 /* MailTests.swift in Sources */,
+				1493F47CA927482CA7AB4AF0 /* StateTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7A2A98F11FDDB02C399DE5CF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				28B498FA910391532DB528EB /* FlowTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A89DE3729AE01DC10C8DB6D1 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 63577F35D18EE5835C7B4ADB /* SolidMailer */;
+			targetProxy = 8C247E3B88D3B116463F39D5 /* PBXContainerItemProxy */;
+		};
+		F631B905DB19F3C1DE4BBDAE /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 63577F35D18EE5835C7B4ADB /* SolidMailer */;
+			targetProxy = F052A930739CCBFD3C9669F7 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		00B95F40574296C17B7373A9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.solidmailer.ios.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = SolidMailer;
+			};
+			name = Release;
+		};
+		425FCEA4DFAD101E2D3781C1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.solidmailer.ios.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SolidMailer.app/SolidMailer";
+			};
+			name = Debug;
+		};
+		44A31A904CD45DF7BB866F65 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_KEY_CFBundleDisplayName = solidMailer;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = "$(inherited) -ObjC";
+				PRODUCT_BUNDLE_IDENTIFIER = dev.solidmailer.ios;
+				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = App/Mail/Bridge.h;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		81BA66586538A3170E96EC7D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.solidmailer.ios.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SolidMailer.app/SolidMailer";
+			};
+			name = Release;
+		};
+		A5D56ECB3F16D01F3DB35119 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		CA4AFC0D0AD21F924725E563 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.solidmailer.ios.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = SolidMailer;
+			};
+			name = Debug;
+		};
+		E87E45B4FDD74EFC6A7AB30F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_KEY_CFBundleDisplayName = solidMailer;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = "$(inherited) -ObjC";
+				PRODUCT_BUNDLE_IDENTIFIER = dev.solidmailer.ios;
+				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = App/Mail/Bridge.h;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		FE55D870C84C97B7BEBD6859 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		484118319A3E237B64F586F3 /* Build configuration list for PBXNativeTarget "MailTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				425FCEA4DFAD101E2D3781C1 /* Debug */,
+				81BA66586538A3170E96EC7D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		49455242973A4D80C3C4861D /* Build configuration list for PBXNativeTarget "SolidMailer" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E87E45B4FDD74EFC6A7AB30F /* Debug */,
+				44A31A904CD45DF7BB866F65 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		4B6C0C8181C27B6D75A08946 /* Build configuration list for PBXProject "SolidMailer" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A5D56ECB3F16D01F3DB35119 /* Debug */,
+				FE55D870C84C97B7BEBD6859 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		FC34E06B95B5DB8C587BDD91 /* Build configuration list for PBXNativeTarget "MailUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CA4AFC0D0AD21F924725E563 /* Debug */,
+				00B95F40574296C17B7373A9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		E9BF85B7360F6B4614C66A4C /* XCLocalSwiftPackageReference "Vendor/MailCore2" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Vendor/MailCore2;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		B2400A70006A18369C54498C /* MailCore2 */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = MailCore2;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 9827CAB41C4B33D347068577 /* Project object */;
+}

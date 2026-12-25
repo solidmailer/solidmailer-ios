@@ -2,7 +2,6 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 python3 Scripts/check-strings.py
-if [[ ${IOS_CHECK_PHASE:-all} != test ]]; then Scripts/bootstrap.sh; fi
 mkdir -p .build
 xcodebuild -version
 xcrun simctl list devices available

@@ -1,7 +1,7 @@
 # solidMailer for iOS
 
 [![iOS](https://github.com/solidmailer/solidmailer-ios/actions/workflows/ios.yml/badge.svg)](https://github.com/solidmailer/solidmailer-ios/actions/workflows/ios.yml)
-[![iOS 17+](https://img.shields.io/badge/iOS-17%2B-126b5c)](project.yml)
+[![iOS 17+](https://img.shields.io/badge/iOS-17%2B-126b5c)](SolidMailer.xcodeproj)
 [![MIT](https://img.shields.io/badge/license-MIT-126b5c)](LICENSE)
 
 A SwiftUI email client for iPhone, iPad and iPhone Duo. Use [solidMailer](https://www.solidmailer.dev/) or your own mail host. Add multiple accounts and switch between individual folders and **All inboxes**.
@@ -36,16 +36,17 @@ Refresh runs in the foreground. There is no push service. Reading uncached conte
 
 ## Build in Xcode
 
-On a Mac with Xcode and Git, clone this repository and run the following commands.
+Open **SolidMailer.xcodeproj** on a Mac. Select the **SolidMailer** scheme and an iOS 17 or newer simulator, then press **⌘R**. The project includes the Swift package sources in [Vendor](Vendor/README.md). No setup script or developer account is required for simulator builds.
+
+To clone and open from Terminal, run the following commands.
 
 ```sh
 git clone https://github.com/solidmailer/solidmailer-ios.git
 cd solidmailer-ios
-./Scripts/bootstrap.sh
 open SolidMailer.xcodeproj
 ```
 
-The bootstrap script fetches pinned MailCore2 sources and XcodeGen, verifies the generator archive and creates the Xcode project from `project.yml`. Run the SolidMailer scheme on an iOS 17 or newer simulator. To install on a personal device, choose your development team and an available bundle identifier in Xcode.
+To run on a personal device, choose your development team and a unique bundle identifier under **Signing & Capabilities**. Press **⌘U** to run unit and interface tests. To explore two sample accounts, add `--sample-inboxes` under **Edit Scheme → Run → Arguments** for a Debug build.
 
 ## Check the app
 
@@ -55,7 +56,7 @@ python3 Scripts/check-strings.py
 ./Scripts/check.sh duo
 ```
 
-The Duo check needs Xcode 27.1 or later and an installed iPhone Duo simulator runtime. The test script creates disposable simulators, trusts a short-lived test CA in those simulators and removes them afterward. The TLS fixtures listen only on loopback. Test messages stay inside the fixture. The sample inboxes are available in Debug builds with the launch argument `--sample-inboxes`.
+The Duo check needs Xcode 27.1 or later and an installed iPhone Duo simulator runtime. The test script creates disposable simulators, trusts a short-lived test CA in those simulators and removes them afterward. The TLS fixtures listen only on loopback. Test messages stay inside the fixture.
 
 ## License
 

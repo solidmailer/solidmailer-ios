@@ -93,8 +93,8 @@ struct Account: Identifiable, Codable, Equatable {
         guard copy.incoming.valid, kind == .jmap || copy.smtp.valid else { throw MailIssue.server }
         guard [copy.name, copy.login, copy.smtpUser, copy.label].allSatisfy({ $0.safeHeader }),
               !copy.login.contains(":") else { throw MailIssue.header }
-        guard !secrets.password.isEmpty,
-              kind == .jmap || !separateLogin || (!copy.smtpUser.isEmpty && !secrets.outgoing.isEmpty)
+        guard !secrets.password.isEmpty, secrets.password.safeHeader,
+              kind == .jmap || !separateLogin || (!copy.smtpUser.isEmpty && !secrets.outgoing.isEmpty && secrets.outgoing.safeHeader)
         else { throw MailIssue.password }
         return copy
     }
@@ -238,6 +238,26 @@ struct Draft: Identifiable, Codable, Equatable {
     var updated = Date()
     var empty: Bool { [to, cc, bcc, subject, body].allSatisfy(\.isEmpty) && files.isEmpty }
     var title: String { subject.isEmpty ? String(localized: "No subject") : subject }
+
+    mutating func updateSignature(from old: String, to new: String) {
+        guard old != new else { return }
+        let previous = old.isEmpty ? "" : "\n\n" + old
+        let current = new.isEmpty ? "" : "\n\n" + new
+        // Only replace an intact signature. Keep the user's own edits.
+        if !previous.isEmpty {
+            if body.hasSuffix(previous) {
+                body = String(body.dropLast(previous.count)) + current
+            } else if let range = body.range(of:previous + "\n\n",options:.backwards),
+                      body[range.upperBound...].contains("\n> ") {
+                body.replaceSubrange(range, with:current + "\n\n")
+            }
+        } else if let quote = body.range(of:"\n> "),
+                  let start = body[..<quote.lowerBound].range(of:"\n\n",options:.backwards) {
+            body.insert(contentsOf:current,at:start.lowerBound)
+        } else {
+            body += current
+        }
+    }
 
     func delivery(from owner: Account) throws -> Delivery {
         guard owner.id == account, subject.safeHeader, owner.name.safeHeader,

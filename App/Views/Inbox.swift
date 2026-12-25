@@ -288,3 +288,11 @@ private struct MessageRow: View {
         .accessibilityValue(letter.seen ? "" : String(localized:"Unread"))
     }
 }
+
+#if DEBUG
+#Preview("All inboxes") {
+    MailWindow()
+        .environment(MailStore(fixture:SampleMail(),accounts:SampleMail.accounts))
+        .tint(.brand)
+}
+#endif

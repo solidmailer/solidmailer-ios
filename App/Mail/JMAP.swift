@@ -32,9 +32,9 @@ struct JMAPSession {
     }
 
     func transfer(_ template: String, blob: String = "") throws -> URL {
-        var address = template
+        var address = template.replacingOccurrences(of:"{name}",with:"message.eml")
         let chars = CharacterSet.alphanumerics.union(CharacterSet(charactersIn:"-_"))
-        for (key,value) in ["accountId":owner, "blobId":blob, "type":"message/rfc822", "name":"message.eml"] {
+        for (key,value) in ["accountId":owner, "blobId":blob, "type":"message/rfc822"] {
             guard let encoded = value.addingPercentEncoding(withAllowedCharacters: chars) else { throw MailIssue.response }
             address = address.replacingOccurrences(of: "{"+key+"}", with: encoded)
         }

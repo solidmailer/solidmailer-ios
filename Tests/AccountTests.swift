@@ -24,7 +24,8 @@ final class AccountTests: XCTestCase {
                            "apiUrl":"https://mail.example.test/jmap",
                            "downloadUrl":"https://mail.example.test/d/{accountId}/{blobId}/{name}"]
         let session = try JMAPSession(document:doc, endpoint:owner.incoming)
-        XCTAssertEqual(try session.transfer(session.download,blob:"b").path,"/d/local/b/message.eml")
+        XCTAssertEqual(try session.transfer(session.download,blob:"b").absoluteString,
+                       "https://mail.example.test/d/local/b/message.eml")
     }
 
     func testMessageIdentitySurvivesAccountSwitch() throws {

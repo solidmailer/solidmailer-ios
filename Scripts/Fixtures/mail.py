@@ -1,5 +1,7 @@
 """Loopback-only test servers. No mail is forwarded. Only synthetic data is used."""
 import base64
+import email.parser
+import email.policy
 import http.server
 import json
 import socketserver
@@ -145,9 +147,16 @@ class IMAP(Service):
                 if "HEADER" in line.upper() or "ENVELOPE" in line.upper():
                     prefix += f'RFC822.SIZE {len(MESSAGE)} INTERNALDATE "20-Jun-2026 10:00:00 +0000" '
                     prefix += 'BODYSTRUCTURE ("TEXT" "PLAIN" ("CHARSET" "UTF-8") NIL NIL "7BIT" 27 1) '
-                    prefix += f'BODY[HEADER] {{{len(HEADER)}}}'
-                    self.send(prefix)
-                    self.wfile.write(HEADER)
+                    if "ENVELOPE" in line.upper():
+                        sender = '(("Sam" NIL "sam" "example.test"))'
+                        to = '(("Alex" NIL "alex" "example.test"))'
+                        prefix += 'ENVELOPE ("Sat, 20 Jun 2026 10:00:00 +0000" "Local mail" '
+                        prefix += f'{sender} {sender} {sender} {to} NIL NIL NIL "<test-1@example.test>") '
+                        self.send(prefix+"BODY[HEADER.FIELDS (REFERENCES)] {2}")
+                        self.wfile.write(b"\r\n")
+                    else:
+                        self.send(prefix+f'BODY[HEADER] {{{len(HEADER)}}}')
+                        self.wfile.write(HEADER)
                 else:
                     self.send(prefix+f"BODY[] {{{len(MESSAGE)}}}")
                     self.wfile.write(MESSAGE)
@@ -168,6 +177,7 @@ class SMTP(Service):
     def handle(self):
         self.send("220 localhost ESMTP")
         signed_in = False
+        recipients = set()
         while line := self.line():
             cmd = line.split()[0].upper()
             if cmd in ("HELO","EHLO"):
@@ -192,6 +202,9 @@ class SMTP(Service):
                 return
             elif not signed_in:
                 self.send("530 Sign in")
+            elif cmd == "RCPT":
+                recipients.add(line.split("<")[1].split(">")[0])
+                self.send("250 Recipient ok")
             elif cmd == "DATA":
                 self.send("354 Go")
                 lines = []
@@ -200,8 +213,11 @@ class SMTP(Service):
                     if not data or data == b".\r\n":
                         break
                     lines.append(data)
-                message = b"".join(lines)
-                self.send("250 Accepted" if b"Subject: Example" in message and b"Bcc:" not in message else "550 Unexpected")
+                message = email.parser.BytesParser(policy=email.policy.default).parsebytes(b"".join(lines))
+                valid = (message["Subject"] == "Example" and "Bcc" not in message
+                         and recipients == {"sam@example.test","hidden@example.test"}
+                         and any(part.get_payload(decode=True) == b"attached" for part in message.iter_attachments()))
+                self.send("250 Accepted" if valid else "550 Unexpected")
             else:
                 self.send("250 Accepted")
 

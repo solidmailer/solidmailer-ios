@@ -117,9 +117,11 @@ struct ClassicMail: MailTransport {
     }
 
     func send(_ delivery: Delivery, folders: [Folder]) async throws {
+        guard delivery.account == account else { throw MailIssue.changed }
         guard let data = SMMail.encode(delivery.fields) else { throw MailIssue.header }
         _ = try await run("send", ["from":account.email, "recipients":delivery.recipients, "data":data])
-        if account.kind == .imap && account.saveSent, let sent = folders.first(where: { $0.role == .sent }) {
+        if account.kind == .imap && account.saveSent {
+            guard let sent = folders.first(where: { $0.role == .sent }) else { throw MailIssue.sentCopy }
             do { _ = try await run("append", ["data":data, "folder":sent.id]) }
             catch { throw MailIssue.sentCopy }
         }

@@ -1,6 +1,6 @@
 # solidMailer for iOS
 
-[![iOS](https://github.com/solidmailer/solidmailer-ios/actions/workflows/ios.yml/badge.svg)](https://github.com/solidmailer/solidmailer-ios/actions/workflows/ios.yml)
+[![iOS](https://github.com/solidmailer/solidmailer-ios/actions/workflows/ios.yml/badge.svg?branch=main&event=push)](https://github.com/solidmailer/solidmailer-ios/actions/workflows/ios.yml?query=branch%3Amain+event%3Apush)
 [![iOS 17+](https://img.shields.io/badge/iOS-17%2B-126b5c)](SolidMailer.xcodeproj)
 [![MIT](https://img.shields.io/badge/license-MIT-126b5c)](LICENSE)
 

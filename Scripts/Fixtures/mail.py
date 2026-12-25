@@ -48,6 +48,14 @@ class JMAP(http.server.BaseHTTPRequestHandler):
                             downloadUrl=URL+"/blob/{accountId}/{blobId}/{name}", uploadUrl=URL+"/upload/{accountId}"))
         elif self.path == "/blob/owner/raw/message.eml":
             self.reply(MESSAGE)
+        elif self.path == "/blob/owner/oversize/message.eml":
+            self.send_response(200)
+            self.send_header("Content-Length", str(26 * 1024 * 1024))
+            self.end_headers()
+        elif self.path == "/blob/owner/redirect/message.eml":
+            self.send_response(302)
+            self.send_header("Location", URL + "/blob/owner/raw/message.eml")
+            self.end_headers()
         else:
             self.send_error(404)
 
@@ -57,7 +65,7 @@ class JMAP(http.server.BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers["Content-Length"]))
         if self.path == "/upload/owner":
             assert body == b"attached"
-            self.reply({"blobId":"part"})
+            self.reply({"accountId":"owner","blobId":"part"})
             return
         name, args, call = json.loads(body)["methodCalls"][0]
         assert self.path == "/jmap" and args["accountId"] == "owner"
@@ -88,7 +96,7 @@ class JMAP(http.server.BaseHTTPRequestHandler):
             return
         result = [[name, response, call]]
         if name == "EmailSubmission/set":
-            result.append(["Email/set",{"updated":{"out":None}},call])
+            result.append(["Email/set",{"accountId":"owner","updated":{"out":None}},call])
         self.reply({"methodResponses":result})
 
 
@@ -136,6 +144,17 @@ class IMAP(Service):
                 self.send("* CAPABILITY IMAP4rev1 MOVE UIDPLUS")
             elif cmd in ("LIST","LSUB"):
                 self.send('* LIST (\\HasNoChildren) "/" "INBOX"')
+                self.send('* LIST (\\HasNoChildren \\Sent) "/" "Sent"')
+            elif cmd == "APPEND":
+                assert "Sent" in line
+                size = int(line.rsplit("{",1)[1].rstrip("}+"))
+                if not line.endswith("+}"):
+                    self.send("+ Continue")
+                raw = self.rfile.read(size)
+                self.rfile.readline()
+                assert b"Subject: Example" in raw and b"\r\nBcc:" not in raw
+                self.send(tag+" OK [APPENDUID 32 9] Saved")
+                continue
             elif cmd in ("SELECT","EXAMINE"):
                 self.send("* 1 EXISTS\r\n* 0 RECENT\r\n* FLAGS (\\Seen \\Flagged)\r\n* OK [UIDVALIDITY 32] Stable\r\n* OK [UIDNEXT 8] Next")
                 self.send(tag+" OK [READ-WRITE] Selected")

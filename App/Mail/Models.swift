@@ -20,8 +20,12 @@ enum MailKind: String, Codable, CaseIterable, Identifiable {
 enum MailIssue: Error, LocalizedError, Equatable {
     case address, server, password, login, certificate, network, response, changed, storage
     case size, attachment, unsupported, recipients, header, submission, refused, unknownSend, sentCopy
+    case bccConflict, alreadySending, draftUnavailable
     var errorDescription: String? {
         switch self {
+        case .bccConflict: String(localized:"A Bcc address is also in To or Cc. Remove it from one field.")
+        case .draftUnavailable: String(localized:"A saved draft could not be opened.")
+        case .alreadySending: String(localized:"This message is already being sent.")
         case .address: String(localized: "Enter a valid email address.")
         case .server: String(localized: "Check the server names and ports.")
         case .password: String(localized: "Enter your password or app password.")
@@ -157,7 +161,7 @@ struct Folder: Identifiable, Codable, Equatable {
     init(id: String, name: String = "", role: String = "", unread: Int? = nil) {
         self.id = id
         self.name = name.isEmpty ? id : name
-        self.unread = unread
+        self.unread = unread.map { min(Int(Int32.max),max(0,$0)) }
         let inferred = ["sent messages":"sent","sent items":"sent","deleted items":"trash","spam":"junk",
                         "gesendet":"sent","papierkorb":"trash","archiv":"archive","entwürfe":"drafts"]
         let value = self.name.lowercased()
@@ -263,7 +267,14 @@ struct Draft: Identifiable, Codable, Equatable {
         guard owner.id == account, subject.safeHeader, owner.name.safeHeader,
               parent.safeHeader, references.allSatisfy(\.safeHeader) else { throw MailIssue.header }
         guard files.reduce(0, { $0 + $1.data.count }) <= Attachment.maxTotal else { throw MailIssue.attachment }
-        let d = try Delivery(account: owner, draft: self, to: Address.list(to), cc: Address.list(cc), bcc: Address.list(bcc))
+        let visible = try Address.list(to)
+        let copies = try Address.list(cc)
+        let privateCopies = try Address.list(bcc)
+        // Never silently promote a blind recipient to a publicly visible header.
+        let publicAddresses = Set((visible + copies).map { $0.lowercased() })
+        guard !privateCopies.contains(where:{ publicAddresses.contains($0.lowercased()) })
+        else { throw MailIssue.bccConflict }
+        let d = Delivery(account:owner,draft:self,to:visible,cc:copies,bcc:privateCopies)
         guard !d.recipients.isEmpty, d.recipients.count <= 100 else { throw MailIssue.recipients }
         return d
     }
@@ -275,7 +286,10 @@ struct Delivery {
     let to: [String]
     let cc: [String]
     let bcc: [String]
-    var recipients: [String] { to + cc + bcc }
+    var recipients: [String] {
+        var seen = Set<String>()
+        return (to + cc + bcc).filter { seen.insert($0).inserted }
+    }
     var fields: Fields {
         ["name":account.name, "email":account.email, "subject":draft.subject, "body":draft.body,
          "parent":draft.parent, "references":draft.references, "to":to, "cc":cc,

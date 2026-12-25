@@ -10,6 +10,7 @@ final class StateTests: XCTestCase {
         let item = try XCTUnwrap(store.messages.first)
         store.selection = item.id
         _ = try await store.open(item)
+        await store.change(item,.seen(true))
         XCTAssertEqual(store.message(item.id)?.seen,true)
         let other = owners[1]
         store.scope = .folder(try XCTUnwrap(store.inbox(other.id)))
@@ -66,7 +67,8 @@ final class StateTests: XCTestCase {
         let draft = Draft(account:owner.id,subject:"Saved",files:[file])
         try vault.save(draft)
         try vault.save(Snapshot(accounts:[owner],drafts:[draft.id]))
-        XCTAssertEqual(try vault.load().1,[draft])
+        XCTAssertEqual(try vault.load().1,[DraftPreview(draft)])
+        XCTAssertEqual(try vault.draft(draft.id),draft)
         try vault.removeDraft(draft.id)
         XCTAssertTrue(try vault.load().1.isEmpty)
     }
@@ -90,7 +92,11 @@ private actor PartialFailure: MailTransport {
     func verifySending() async throws {}
     func read(_ letter: Letter) async throws -> Content { Content() }
     func change(_ letter: Letter, _ change: Change) async throws {}
-    func send(_ delivery: Delivery, folders: [Folder]) async throws {}
+    private(set) var submissions = 0
+    func send(_ delivery: Delivery, folders: [Folder]) async throws {
+        submissions += 1
+        throw submissions == 1 ? MailIssue.unknownSend : MailIssue.sentCopy
+    }
 }
 
 extension StateTests {
@@ -103,5 +109,85 @@ extension StateTests {
         XCTAssertEqual(Set(store.failures.keys),[accounts[0].id])
         let peak = await transport.maxActive
         XCTAssertTrue((2...3).contains(peak))
+    }
+}
+
+extension StateTests {
+    func testReplyNeverFallsBackToOtherRecipientsInInbox() throws {
+        let owner = Account(email:"owner@example.test")
+        let id = MessageID(location:Location(account:owner.id,folder:"inbox"),remote:"1")
+        var message = Letter(id:id,address:"sam@example.test")
+        var content = Content(replyTo:["invalid"],to:["list@example.test"])
+        for address in ["invalid","owner@example.test"] {
+            content.replyTo = [address]
+            let reply = Draft.responding(.reply,letter:message,content:content,account:owner)
+            XCTAssertTrue(reply.to.isEmpty && reply.cc.isEmpty)
+            XCTAssertThrowsError(try reply.delivery(from:owner))
+        }
+        message.address = owner.email
+        content.replyTo = []
+        XCTAssertTrue(Draft.responding(.reply,letter:message,content:content,account:owner).to.isEmpty)
+        let sent = Draft.responding(.reply,letter:message,content:content,account:owner,sent:true)
+        XCTAssertEqual(sent.to,"list@example.test")
+    }
+
+    func testBccMustNotAppearInVisibleRecipients() {
+        let account = Account(email:"alex@example.test")
+        for (to, cc) in [("sam@example.test",""),("other@example.test","sam@example.test")] {
+            let draft = Draft(account:account.id,to:to,cc:cc,bcc:"SAM@example.test")
+            XCTAssertThrowsError(try draft.delivery(from:account)) { XCTAssertEqual($0 as? MailIssue,.bccConflict) }
+        }
+    }
+
+    @MainActor func testUnconfirmedDeliveryRequiresExplicitRetry() async throws {
+        let owner = SampleMail.accounts[0]
+        let client = PartialFailure(offline:owner.id)
+        let store = MailStore(fixture:client,accounts:[owner])
+        var draft = Draft(account:owner.id,to:"sam@example.test",subject:"First attempt")
+        for _ in 0..<2 {
+            do {
+                try await store.send(draft)
+                XCTFail("Unconfirmed submission")
+            } catch { XCTAssertEqual(error as? MailIssue,.unknownSend) }
+            XCTAssertTrue(store.needsDeliveryCheck(draft.id))
+            draft.subject = "Edited"
+            try store.save(draft)
+        }
+        let attempts = await client.submissions
+        XCTAssertEqual(attempts,1)
+        try await store.send(draft,confirmedRetry:true)
+        XCTAssertEqual(store.alert,MailIssue.sentCopy.localizedDescription)
+        XCTAssertFalse(store.needsDeliveryCheck(draft.id))
+        XCTAssertTrue(store.drafts.isEmpty)
+    }
+
+    @MainActor func testRestoredDraftPreviewsIsolateUnreadableAttachments() async throws {
+        let vault = Vault(directory:URL.temporaryDirectory.appending(path:UUID().uuidString))
+        defer { try? FileManager.default.removeItem(at:vault.directory) }
+        let owner = Account(email:"alex@example.test")
+        try vault.save(Snapshot(accounts:[owner]))
+        let file = Attachment(name:"file.txt",type:"text/plain",data:Data("Hello".utf8))
+        let first = Draft(account:owner.id,body:String(repeating:"A",count:500),files:[file])
+        let second = Draft(account:owner.id,subject:"Another draft",files:[file])
+        let store = MailStore(vault:vault)
+        try store.save(first)
+        try store.save(second)
+        var snapshot = try vault.load().0
+        snapshot.pendingDelivery = [first.id]
+        try vault.save(snapshot)
+        try Data("invalid".utf8).write(to:vault.directory.appending(path:second.id.uuidString))
+        let restored = MailStore(vault:vault)
+        XCTAssertFalse(restored.storageUnavailable)
+        XCTAssertTrue(restored.needsDeliveryCheck(first.id))
+        XCTAssertEqual(restored.drafts.count,2)
+        restored.openDraft(try XCTUnwrap(restored.drafts.first))
+        XCTAssertEqual(restored.alert,MailIssue.draftUnavailable.localizedDescription)
+        XCTAssertNil(restored.draft)
+        let preview = try XCTUnwrap(restored.drafts.last)
+        XCTAssertEqual(preview.excerpt.count,180)
+        restored.openDraft(preview)
+        XCTAssertEqual(restored.draft?.files,first.files)
+        try restored.discard(first.id)
+        XCTAssertFalse(MailStore(vault:vault).needsDeliveryCheck(first.id))
     }
 }

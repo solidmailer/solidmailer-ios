@@ -37,6 +37,7 @@ for kind in "$@"; do
     read -r model runtime <<< "$spec"
     device=$(xcrun simctl create "solidMailer-$kind-$$" "$model" "$runtime")
     xcrun simctl bootstatus "$device" -b
+    if [[ "$kind" == duo ]]; then xcrun simctl ui "$device" appearance dark; fi
     xcrun simctl keychain "$device" add-root-cert "$work/ca.cer"
     xcodebuild "${opts[@]}" -destination "id=$device" -parallel-testing-enabled NO -resultBundlePath "$work/$kind.xcresult" test-without-building || {
         mv "$work/$kind.xcresult" .build/ || true

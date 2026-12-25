@@ -34,12 +34,31 @@ enum Keychain {
     }
 }
 
+// Do not retain every attachment (up to 15 MiB per draft) to draw the drafts list.
+struct DraftPreview: Identifiable, Codable, Equatable {
+    let id: UUID
+    let account: UUID
+    let subject: String
+    let excerpt: String
+    var title: String { subject.isEmpty ? String(localized:"No subject") : subject }
+
+    init(_ draft: Draft) {
+        id = draft.id
+        account = draft.account
+        subject = String(draft.subject.prefix(256))
+        excerpt = String((draft.to.isEmpty ? draft.body : draft.to).prefix(180))
+    }
+}
+
 struct Snapshot: Codable {
     var accounts: [Account] = []
     var folders: [UUID:[Folder]] = [:]
     var pages: [Location:[Letter]] = [:]
     var localFlags: [MessageID:LocalFlags] = [:]
     var drafts = [UUID]()
+    // Older indexes only contain draft IDs. Upgrade on the next save.
+    var draftPreviews: [UUID:DraftPreview]?
+    var pendingDelivery: Set<UUID>?
 }
 
 struct LocalFlags: Codable {
@@ -70,18 +89,38 @@ struct Vault {
     func save(_ snapshot: Snapshot) throws { try write(snapshot,file:"index") }
     func save(_ draft: Draft) throws { try write(draft,file:draft.id.uuidString) }
     func removeDraft(_ id: UUID) throws {
-        let url = directory.appending(path:id.uuidString)
-        if FileManager.default.fileExists(atPath:url.path) { try FileManager.default.removeItem(at:url) }
+        do { try FileManager.default.removeItem(at:directory.appending(path:id.uuidString)) }
+        catch CocoaError.fileNoSuchFile { return }
+        catch { throw MailIssue.storage }
     }
-    func load() throws -> (Snapshot,[Draft]) {
-        let url = directory.appending(path:"index")
-        guard FileManager.default.fileExists(atPath:url.path) else { return (Snapshot(),[]) }
-        let state = try PropertyListDecoder().decode(Snapshot.self, from:Data(contentsOf:url))
-        let drafts = try state.drafts.compactMap { id -> Draft? in
-            let file = directory.appending(path:id.uuidString)
-            guard FileManager.default.fileExists(atPath:file.path) else { return nil }
-            let draft = try PropertyListDecoder().decode(Draft.self,from:Data(contentsOf:file))
-            return state.accounts.contains(where:{ $0.id == draft.account }) ? draft : nil
+
+    func draft(_ id: UUID) throws -> Draft {
+        let file = directory.appending(path:id.uuidString)
+        let draft = try PropertyListDecoder().decode(Draft.self,from:Data(contentsOf:file))
+        guard draft.id == id else { throw MailIssue.changed }
+        return draft
+    }
+
+    func load() throws -> (Snapshot,[DraftPreview]) {
+        let bytes: Data
+        do { bytes = try Data(contentsOf:directory.appending(path:"index")) }
+        catch CocoaError.fileReadNoSuchFile { return (Snapshot(),[]) }
+        let state = try PropertyListDecoder().decode(Snapshot.self, from:bytes)
+        let accounts = Set(state.accounts.map(\.id))
+        var seen = Set<UUID>()
+        let drafts = try state.drafts.compactMap { id -> DraftPreview? in
+            guard seen.insert(id).inserted else { return nil }
+            let preview: DraftPreview
+            if let cached = state.draftPreviews?[id], cached.id == id {
+                preview = cached
+            } else {
+                // Older versions have no preview. Isolate damage to this draft.
+                do { preview = DraftPreview(try draft(id)) }
+                catch is DecodingError { return nil }
+                catch CocoaError.fileReadNoSuchFile { return nil }
+                catch MailIssue.changed { return nil }
+            }
+            return accounts.contains(preview.account) ? preview : nil
         }
         return (state,drafts)
     }

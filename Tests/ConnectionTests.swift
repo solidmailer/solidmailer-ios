@@ -7,6 +7,18 @@ final class ConnectionTests: XCTestCase {
     func testIMAP() async throws { try await exercise(.imap, port:18993) }
     func testPOP() async throws { try await exercise(.pop, port:18995) }
 
+    func testJMAPRejectsRedirectAndOversizedResponseBeforeReading() async throws {
+        let a = Account(email:"alex@example.test",incoming:Endpoint(host:"127.0.0.1",port:18443))
+        let client = MailService.connect(a,Credentials(password:"local-test-only"))
+        let id = MessageID(location:Location(account:a.id,folder:"inbox"),remote:"1")
+        for (blob, expected) in [("oversize",MailIssue.size),("redirect",MailIssue.server)] {
+            do {
+                _ = try await client.read(Letter(id:id,blob:blob))
+                XCTFail("Accepted invalid download")
+            } catch { XCTAssertEqual(error as? MailIssue,expected) }
+        }
+    }
+
     @MainActor func testAddRestoreAndRemove() async throws {
         let vault = Vault(directory:URL.temporaryDirectory.appending(path:UUID().uuidString))
         let account = Account(email:"alex@example.test",incoming:Endpoint(host:"127.0.0.1",port:18443))
@@ -47,6 +59,12 @@ final class ConnectionTests: XCTestCase {
         let part = Attachment(name:"Test.txt",type:"text/plain",data:Data("attached".utf8))
         let draft = Draft(account:a.id,to:"sam@example.test",bcc:"hidden@example.test",subject:"Example",body:"Body",files:[part])
         try await client.send(draft.delivery(from:a),folders:boxes)
+        if kind == .imap {
+            do {
+                try await client.send(draft.delivery(from:a),folders:[inbox])
+                XCTFail("Expected a warning about the missing Sent copy")
+            } catch { XCTAssertEqual(error as? MailIssue,.sentCopy) }
+        }
     }
 }
 #endif

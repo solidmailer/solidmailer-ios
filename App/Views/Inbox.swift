@@ -112,7 +112,7 @@ private struct InboxView: View {
     let wide: Bool
     @Binding var settings: Bool
     @Binding var adding: Bool
-    @State private var discard: Draft?
+    @State private var discard: DraftPreview?
 
     var body: some View {
         @Bindable var store = store
@@ -150,7 +150,7 @@ private struct InboxView: View {
                             Image(systemName:"chevron.down").font(.caption2.bold())
                         }
                         if let owner = store.currentAccount {
-                            Text(verbatim:owner.title).font(.caption2).foregroundStyle(.secondary)
+                            Text(verbatim:owner.title).font(.caption2).foregroundStyle(Color.detail)
                         }
                     }.lineLimit(1)
                 }.accessibilityLabel("Switch mailbox").accessibilityIdentifier("account-menu")
@@ -177,14 +177,17 @@ private struct InboxView: View {
     private var messageList: some View {
         @Bindable var store = store
         let rows = store.messages
+        let visibleFailures = store.data.accounts.filter {
+            store.failures[$0.id] != nil && (store.currentAccount == nil || store.currentAccount?.id == $0.id)
+        }
         let selection: Binding<MessageID?>? = wide ? nil : $store.selection
         return List(selection:selection) {
-            ForEach(store.data.accounts) { owner in
-                if let failure = store.failures[owner.id], store.currentAccount == nil || store.currentAccount?.id == owner.id {
+            ForEach(visibleFailures) { owner in
+                if let failure = store.failures[owner.id] {
                     Button { Task { await store.refresh() } } label: {
                         VStack(alignment:.leading,spacing:4) {
                             Label(owner.title,systemImage:"arrow.clockwise").font(.subheadline.bold())
-                            Text(failure).foregroundStyle(.secondary).font(.caption)
+                            Text(failure).foregroundStyle(Color.detail).font(.caption)
                         }
                     }.listRowBackground(Color.mist)
                 }
@@ -213,7 +216,7 @@ private struct InboxView: View {
                 HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
             } else if store.canLoadMore {
                 Button("Load older messages") { Task { await store.refresh(older:true) } }
-            } else if rows.isEmpty && store.failures.isEmpty {
+            } else if rows.isEmpty && visibleFailures.isEmpty {
                 ContentUnavailableView {
                     Label(store.search.isEmpty && store.filter == .all ? String(localized:"No messages") :
                           String(localized:"No matching messages"),systemImage:"tray")
@@ -230,7 +233,7 @@ private struct InboxView: View {
             let selected = store.selection == item.id
             Button { store.selection = item.id } label: {
                 MessageRow(letter:item)
-                    .padding(.horizontal,9).padding(.vertical,11)
+                    .padding(.horizontal,9).padding(.vertical,8)
                     .frame(maxWidth:.infinity,alignment:.leading)
                     .background(selected ? Color.brand.opacity(0.13) : Color.clear,
                                 in:RoundedRectangle(cornerRadius:16))
@@ -238,20 +241,20 @@ private struct InboxView: View {
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(selected ? .isSelected : [])
-            .listRowInsets(EdgeInsets(top:3,leading:6,bottom:3,trailing:6))
+            .listRowInsets(EdgeInsets(top:2,leading:6,bottom:2,trailing:6))
         } else {
             NavigationLink(value:item.id) { MessageRow(letter:item) }
-                .listRowInsets(EdgeInsets(top:13,leading:14,bottom:13,trailing:12))
+                .listRowInsets(EdgeInsets(top:10,leading:14,bottom:10,trailing:12))
         }
     }
 
     private var draftList: some View {
         List {
             ForEach(store.drafts) { value in
-                Button { store.draft = value } label: {
+                Button { store.openDraft(value) } label: {
                     VStack(alignment:.leading,spacing:5) {
                         Text(verbatim:value.title).font(.headline)
-                        Text(verbatim:value.to.isEmpty ? value.body : value.to).lineLimit(2).foregroundStyle(.secondary)
+                        Text(verbatim:value.excerpt).lineLimit(2).foregroundStyle(Color.detail)
                         if let owner = store.account(value.account) { Text(verbatim:owner.title).font(.caption).foregroundStyle(Color.brand) }
                     }.frame(maxWidth:.infinity,alignment:.leading).padding(.vertical,4)
                 }.tint(.primary).swipeActions(allowsFullSwipe:false) {
@@ -286,22 +289,25 @@ private struct MessageRow: View {
                         }
                     }
             }
-            VStack(alignment:.leading,spacing:4) {
+            VStack(alignment:.leading,spacing:3) {
+                let name = Text(verbatim:sender).font(.body.weight(letter.seen ? .medium : .bold)).foregroundStyle(.primary)
+                if type.isAccessibilitySize { name.lineLimit(2) }
                 HStack {
-                    Text(verbatim:sender).font(.body.weight(letter.seen ? .medium : .bold)).foregroundStyle(.primary).lineLimit(1)
+                    if !type.isAccessibilitySize { name.lineLimit(1) }
+                    else if !letter.seen { Text("Unread").foregroundStyle(Color.brand) }
                     Spacer(minLength:2)
-                    if letter.starred { Image(systemName:"star.fill").foregroundStyle(.orange).accessibilityLabel("Starred") }
+                    if letter.starred { Image(systemName:"star.fill").foregroundStyle(Color.favorite).accessibilityLabel("Starred") }
                     if letter.attached {
-                        Image(systemName:"paperclip").foregroundStyle(.secondary).accessibilityLabel("Attachment")
+                        Image(systemName:"paperclip").foregroundStyle(Color.detail).accessibilityLabel("Attachment")
                     }
                     if letter.date != .distantPast {
                         Text(letter.date,format:Calendar.current.isDateInToday(letter.date) ?
-                            .dateTime.hour().minute() : .dateTime.day().month(.abbreviated)).foregroundStyle(.secondary)
+                            .dateTime.hour().minute() : .dateTime.day().month(.abbreviated)).foregroundStyle(Color.detail).lineLimit(1).layoutPriority(1)
                     }
                 }.font(.caption)
-                Text(verbatim:letter.title).font(.subheadline.weight(letter.seen ? .regular : .semibold)).lineLimit(2)
+                Text(verbatim:letter.title).font(.subheadline.weight(letter.seen ? .regular : .semibold)).lineLimit(type.isAccessibilitySize ? 3 : 2)
                 if !letter.snippet.isEmpty {
-                    Text(verbatim:letter.snippet).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                    Text(verbatim:letter.snippet).font(.subheadline).foregroundStyle(Color.detail).lineLimit(type.isAccessibilitySize ? 2 : 1)
                 }
                 if store.scope == .all, let owner = store.account(letter.id.location.account) {
                     Text(verbatim:owner.title).lineLimit(1).font(.caption2.weight(.medium)).foregroundStyle(Color.brand)
@@ -309,7 +315,7 @@ private struct MessageRow: View {
             }
         }
         .accessibilityElement(children:.combine)
-        .accessibilityValue(letter.seen ? "" : String(localized:"Unread"))
+        .accessibilityValue(letter.seen || type.isAccessibilitySize ? "" : String(localized:"Unread"))
     }
 }
 

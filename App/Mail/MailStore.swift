@@ -19,7 +19,9 @@ enum ListFilter: String, CaseIterable {
 @Observable @MainActor
 final class MailStore {
     private(set) var data = Snapshot()
-    private(set) var drafts: [Draft] = []
+    private(set) var drafts: [DraftPreview] = []
+    @ObservationIgnored private var sampleDrafts = [UUID:Draft]()
+    @ObservationIgnored private var sending = Set<UUID>()
     private(set) var changing = Set<MessageID>()
     private(set) var refreshing = false
     private(set) var extended = Set<Location>()
@@ -61,6 +63,8 @@ final class MailStore {
     func restore() {
         do {
             (data,drafts) = try vault.load()
+            if drafts.count != data.drafts.count { alert = MailIssue.draftUnavailable.localizedDescription }
+            data.pendingDelivery = data.pendingDelivery?.intersection(drafts.map(\.id))
             storageUnavailable = false
         } catch { storageUnavailable = true }
     }
@@ -70,6 +74,7 @@ final class MailStore {
         if fixture != nil { return }
         var copy = data
         copy.drafts = drafts.map(\.id)
+        copy.draftPreviews = Dictionary(uniqueKeysWithValues:drafts.map { ($0.id,$0) })
         // Keep only recent summaries on disk. Bodies and received files stay in memory.
         copy.pages = data.pages.mapValues { Array($0.prefix(100)) }
         try vault.save(copy)
@@ -130,6 +135,9 @@ final class MailStore {
         let client = MailService.connect(a,credentials)
         let list = try await client.folders()
         guard list.contains(where:{ $0.role == .inbox }) else { throw MailIssue.response }
+        if a.kind == .jmap && (!list.contains(where:{ $0.role == .drafts }) || !list.contains(where:{ $0.role == .sent })) {
+            throw MailIssue.submission
+        }
         try await client.verifySending()
         try Task.checkCancellation()
         guard !data.accounts.contains(where:{ $0.email.caseInsensitiveCompare(a.email) == .orderedSame &&
@@ -179,6 +187,8 @@ final class MailStore {
     }
 
     func remove(_ owner: UUID) throws {
+        let removed = drafts.filter { $0.account == owner }
+        guard !removed.contains(where:{ sending.contains($0.id) }) else { throw MailIssue.alreadySending }
         let before = data
         let saved = drafts
         data.accounts.removeAll { $0.id == owner }
@@ -186,6 +196,9 @@ final class MailStore {
         data.pages = data.pages.filter { $0.key.account != owner }
         data.localFlags = data.localFlags.filter { $0.key.location.account != owner }
         drafts.removeAll { $0.account == owner }
+        data.pendingDelivery?.subtract(removed.map(\.id))
+        data.draftPreviews = nil
+        data.drafts = drafts.map(\.id)
         do {
             try persist()
             if fixture == nil { try Keychain.remove(owner) }
@@ -204,8 +217,9 @@ final class MailStore {
         scope = .all
         if selection?.location.account == owner { selection = nil }
         if draft?.account == owner { draft = nil }
-        if fixture == nil {
-            for d in saved where d.account == owner { try vault.removeDraft(d.id) }
+        for d in removed {
+            if fixture == nil { try vault.removeDraft(d.id) }
+            else { sampleDrafts[d.id] = nil }
         }
     }
 
@@ -242,20 +256,38 @@ final class MailStore {
             if !older {
                 let folders = try await client.folders()
                 guard loadID == generation, !Task.isCancelled else { return }
+                guard folders.contains(where:{ $0.role == .inbox }) else { throw MailIssue.response }
+                let allowed = Set(folders.map(\.id))
+                for box in data.pages.keys.filter({ $0.account == a.id && !allowed.contains($0.folder) }) {
+                    data.pages[box] = nil
+                    more[box] = nil
+                    extended.remove(box)
+                    revision[box] = nil
+                    if selection?.location == box { selection = nil }
+                }
                 data.folders[a.id] = folders
             }
             let location: Location
             if case .folder(let box) = scope { location = box }
             else if let box = inbox(a.id) { location = box }
             else { throw MailIssue.changed }
+            guard folder(location) != nil else { throw MailIssue.changed }
             if older && more[location] == nil { return }
             let start = older ? more[location] ?? 0 : 0
             let before = revision[location]
-            let page = try await client.page(location,offset:start)
+            var page = try await client.page(location,offset:start)
             guard loadID == generation, !Task.isCancelled, account(a.id) != nil else { return }
-            if before != revision[location] { return }
+            var append = older
+            if older && a.kind == .imap, let cached = data.pages[location]?.first,
+               let next = page.items.first, cached.id.epoch != next.id.epoch {
+                // A server rebuild invalidates every cached UID for the mailbox.
+                append = false
+                page = try await client.page(location,offset:0)
+            }
+            guard loadID == generation, !Task.isCancelled, before == revision[location] else { return }
+            guard page.items.allSatisfy({ $0.id.location == location }) else { throw MailIssue.response }
             var existing = Set<MessageID>()
-            let items = (older ? data.pages[location] ?? [] : []) + page.items
+            let items = (append ? data.pages[location] ?? [] : []) + page.items
             data.pages[location] = items.compactMap { item in
                 guard existing.insert(item.id).inserted else { return nil }
                 guard let flags = data.localFlags[item.id] else { return item }
@@ -265,7 +297,8 @@ final class MailStore {
                 copy.starred = flags.starred
                 return copy
             }.sorted { $0.date > $1.date }
-            if older { extended.insert(location) } else { extended.remove(location) }
+            if let id = selection, id.location == location && !existing.contains(id) { selection = nil }
+            if append { extended.insert(location) } else { extended.remove(location) }
             more[location] = page.next
             failures[a.id] = nil
         } catch is CancellationError { return }
@@ -278,13 +311,12 @@ final class MailStore {
         let result = try await transport(for:item.id.location.account).read(item)
         try Task.checkCancellation()
         guard message(item.id) != nil else { throw MailIssue.changed }
-        if !item.seen { await change(item,.seen(true)) }
         return result
     }
 
     func change(_ item: Letter, _ change: Change) async {
         let box = item.id.location
-        guard let a = account(box.account), changing.insert(item.id).inserted else { return }
+        guard let a = account(box.account), message(item.id) != nil, changing.insert(item.id).inserted else { return }
         defer { changing.remove(item.id) }
         do {
             if a.kind != .pop { try await transport(for:a).change(item,change) }
@@ -297,10 +329,18 @@ final class MailStore {
             case .seen(let flag):
                 if value.seen != flag, let i = folders(a.id).firstIndex(where:{ $0.id == box.folder }),
                    let unread = data.folders[a.id]?[i].unread {
-                    data.folders[a.id]?[i].unread = max(0,unread + (flag ? -1 : 1))
+                    data.folders[a.id]?[i].unread = max(0,min(unread,Int(Int32.max)) + (flag ? -1 : 1))
                 }
                 value.seen = flag
-            case .move:
+            case .move(let destination):
+                if !value.seen {
+                    for (id,delta) in [(box.folder,-1),(destination,1)] {
+                        if let i = folders(a.id).firstIndex(where:{ $0.id == id }),
+                           let unread = data.folders[a.id]?[i].unread {
+                            data.folders[a.id]?[i].unread = max(0,min(unread,Int(Int32.max)) + delta)
+                        }
+                    }
+                }
                 moved = true
                 if selection == item.id { selection = nil }
             }
@@ -318,31 +358,72 @@ final class MailStore {
             draft = Draft(account:owner.id, body:owner.signature.isEmpty ? "" : "\n\n"+owner.signature)
         }
     }
+    func openDraft(_ preview: DraftPreview) {
+        do {
+            guard !sending.contains(preview.id) else { throw MailIssue.alreadySending }
+            let value: Draft
+            if let demo = sampleDrafts[preview.id] { value = demo }
+            else { value = try vault.draft(preview.id) }
+            guard account(value.account) != nil, preview.account == value.account,
+                  drafts.contains(where:{ $0.id == preview.id }) else { throw MailIssue.draftUnavailable }
+            draft = value
+        } catch { alert = (error as? MailIssue ?? .draftUnavailable).localizedDescription }
+    }
+
     func save(_ value: Draft) throws {
         guard account(value.account) != nil else { throw MailIssue.changed }
+        guard !sending.contains(value.id) else { throw MailIssue.alreadySending }
         if value.empty { try discard(value.id); return }
         var d = value
         d.updated = Date()
         if fixture == nil { try vault.save(d) }
+        else { sampleDrafts[d.id] = d }
         drafts.removeAll { $0.id == d.id }
-        drafts.insert(d,at:0)
+        drafts.insert(DraftPreview(d),at:0)
         try persist()
     }
+
     func discard(_ id: UUID) throws {
+        guard !sending.contains(id) else { throw MailIssue.alreadySending }
         if fixture == nil { try vault.removeDraft(id) }
+        else { sampleDrafts[id] = nil }
         drafts.removeAll { $0.id == id }
+        data.pendingDelivery?.remove(id)
         try persist()
     }
-    func send(_ value: Draft) async throws {
+
+    func needsDeliveryCheck(_ id: UUID) -> Bool { data.pendingDelivery?.contains(id) == true }
+
+    func send(_ value: Draft, confirmedRetry: Bool = false) async throws {
+        guard !sending.contains(value.id) else { throw MailIssue.alreadySending }
+        let pending = needsDeliveryCheck(value.id)
+        guard !pending || confirmedRetry else { throw MailIssue.unknownSend }
         guard let a = account(value.account) else { throw MailIssue.changed }
         let delivery = try value.delivery(from:a)
-        try save(value)
+        let client = try transport(for:a)
+        // Persist uncertainty before submission, including across a crash or force quit.
+        data.pendingDelivery = (data.pendingDelivery ?? []).union([value.id])
+        do { try save(value) } catch {
+            if !pending { data.pendingDelivery?.remove(value.id) }
+            throw error
+        }
+        sending.insert(value.id)
         do {
-            try await transport(for:a).send(delivery,folders:folders(a.id))
+            try await client.send(delivery,folders:folders(a.id))
             notice = String(localized:"Message sent")
-        } catch MailIssue.sentCopy { notice = MailIssue.sentCopy.localizedDescription }
+        } catch MailIssue.sentCopy {
+            alert = MailIssue.sentCopy.localizedDescription
+        } catch {
+            sending.remove(value.id)
+            if !pending, let issue = error as? MailIssue, issue != .unknownSend {
+                data.pendingDelivery?.remove(value.id)
+                try persist()
+            }
+            throw error
+        }
+        sending.remove(value.id)
         do { try discard(value.id) } catch { alert = String(localized:"Sent. Remove the local draft manually.") }
-        draft = nil
+        if draft?.id == value.id { draft = nil }
     }
 
     static func describe(_ error: Error) -> String {

@@ -73,7 +73,7 @@ struct FileDocumentData: FileDocument {
 enum ResponseKind { case reply, everyone, forward }
 
 extension Draft {
-    static func responding(_ kind: ResponseKind, letter: Letter, content: Content, account: Account) -> Draft {
+    static func responding(_ kind: ResponseKind, letter: Letter, content: Content, account: Account, sent: Bool = false) -> Draft {
         var result = Draft(account:account.id)
         let forwarding = kind == .forward
         var recipients = Set<String>()
@@ -84,8 +84,11 @@ extension Draft {
         if forwarding {
             result.files = content.files
         } else {
-            var primary = (content.replyTo.isEmpty ? [letter.address] : content.replyTo).filter(include)
-            if primary.isEmpty { primary = content.to.filter(include) }
+            // A missing or malformed reply address must never redirect a private reply
+            // to a list of other recipients. Use To only for the user's own sent mail.
+            let ownMessage = sent && letter.address.caseInsensitiveCompare(account.email) == .orderedSame
+            let candidates = content.replyTo.isEmpty ? (ownMessage ? content.to : [letter.address]) : content.replyTo
+            let primary = candidates.filter(include)
             result.to = primary.joined(separator:", ")
             if kind == .everyone {
                 result.cc = (content.to + content.cc).filter(include).joined(separator:", ")
@@ -118,8 +121,8 @@ struct Reader: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment:.leading,spacing:22) {
-                Text(verbatim:letter.title).font(.title2.bold()).textSelection(.enabled)
+            VStack(alignment:.leading,spacing:16) {
+                Text(verbatim:letter.title).font(.title3.bold()).textSelection(.enabled)
                     .accessibilityIdentifier("message-subject")
                 header
                 Divider()
@@ -136,7 +139,7 @@ struct Reader: View {
                                 Image(systemName:"doc").font(.title2)
                                 VStack(alignment:.leading) {
                                     Text(verbatim:part.name).fontWeight(.medium).lineLimit(2)
-                                    Text(part.sizeLabel).font(.caption).foregroundStyle(.secondary)
+                                    Text(part.sizeLabel).font(.caption).foregroundStyle(Color.detail)
                                 }
                                 Spacer()
                                 Image(systemName:"square.and.arrow.down")
@@ -152,7 +155,7 @@ struct Reader: View {
                     Button("Try again") { retry += 1 }
                 } else { ProgressView().frame(maxWidth:.infinity) }
             }
-            .padding(20).frame(maxWidth:760).frame(maxWidth:.infinity)
+            .padding(16).frame(maxWidth:720).frame(maxWidth:.infinity)
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -169,7 +172,10 @@ struct Reader: View {
         }
         .task(id:retry) {
             error = nil
-            do { content = try await store.open(letter) }
+            do {
+                content = try await store.open(letter)
+                if !letter.seen && !Task.isCancelled { await store.change(letter,.seen(true)) }
+            }
             catch is CancellationError {}
             catch { self.error = MailStore.describe(error) }
         }
@@ -187,8 +193,12 @@ struct Reader: View {
                     Avatar(title:letter.author)
                     VStack(alignment:.leading,spacing:3) {
                         Text(verbatim:letter.author).font(.headline).foregroundStyle(.primary)
+                        if !letter.address.isEmpty && letter.address != letter.author {
+                            Text(verbatim:letter.address).font(.subheadline).foregroundStyle(Color.detail)
+                                .fixedSize(horizontal:false,vertical:true)
+                        }
                         if letter.date != .distantPast {
-                            Text(letter.date.formatted(date:.abbreviated,time:.shortened)).font(.caption).foregroundStyle(.secondary)
+                            Text(letter.date.formatted(date:.abbreviated,time:.shortened)).font(.caption).foregroundStyle(Color.detail)
                         }
                     }
                     Spacer()
@@ -197,7 +207,6 @@ struct Reader: View {
             }.buttonStyle(.plain)
             if details {
                 Group {
-                    LabeledContent("From",value:letter.address)
                     LabeledContent("To",value:(content?.to ?? letter.to).joined(separator:", "))
                     if let content, !content.cc.isEmpty { LabeledContent("Cc",value:content.cc.joined(separator:", ")) }
                     if let owner = store.account(letter.id.location.account) { LabeledContent("Account",value:owner.email) }
@@ -208,13 +217,14 @@ struct Reader: View {
 
     @ViewBuilder private func responseButtons(_ content: Content) -> some View {
         if let account = store.account(letter.id.location.account) {
-            Button { store.draft = .responding(.reply,letter:letter,content:content,account:account) } label: {
+            let sent = store.folder(letter.id.location)?.role == .sent
+            Button { store.draft = .responding(.reply,letter:letter,content:content,account:account,sent:sent) } label: {
                 Label("Reply",systemImage:"arrowshape.turn.up.left")
             }.accessibilityIdentifier("reply")
-            Button { store.draft = .responding(.everyone,letter:letter,content:content,account:account) } label: {
+            Button { store.draft = .responding(.everyone,letter:letter,content:content,account:account,sent:sent) } label: {
                 Label("Reply all",systemImage:"arrowshape.turn.up.left.2")
             }
-            Button { store.draft = .responding(.forward,letter:letter,content:content,account:account) } label: {
+            Button { store.draft = .responding(.forward,letter:letter,content:content,account:account,sent:sent) } label: {
                 Label("Forward",systemImage:"arrowshape.turn.up.right")
             }
         }

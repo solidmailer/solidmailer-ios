@@ -8,6 +8,7 @@ struct Compose: View {
     @State private var expanded: Bool
     @State private var importing = false
     @State private var confirming = false
+    @State private var retry = false
     @State private var noSubject = false
     @State private var sending = false
     @State private var importingFiles = false
@@ -26,7 +27,6 @@ struct Compose: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment:.leading,spacing:12) {
-                    if let problem { Feedback(text:problem) }
                     Picker("From",selection:$draft.account) {
                         ForEach(store.data.accounts) { owner in
                             Text(verbatim:owner.email).tag(owner.id)
@@ -39,7 +39,7 @@ struct Compose: View {
                         }
                     Divider()
                     HStack {
-                        TextField("To",text:$draft.to,axis:.vertical).addressInput().focused($focus,equals:.to)
+                        recipient("To",text:$draft.to).focused($focus,equals:.to)
                             .accessibilityIdentifier("to")
                         if !expanded {
                             Button("Cc, Bcc") { expanded = true }.font(.subheadline)
@@ -47,12 +47,12 @@ struct Compose: View {
                     }
                     if expanded {
                         Divider()
-                        TextField("Cc",text:$draft.cc,axis:.vertical).addressInput()
+                        recipient("Cc",text:$draft.cc)
                         Divider()
-                        TextField("Bcc",text:$draft.bcc,axis:.vertical).addressInput()
+                        recipient("Bcc",text:$draft.bcc)
                     }
                     Divider()
-                    TextField("Subject",text:$draft.subject).font(.headline).focused($focus,equals:.subject)
+                    TextField("Subject",text:$draft.subject,prompt:Text("Subject").foregroundStyle(Color.detail)).font(.headline).focused($focus,equals:.subject)
                         .accessibilityIdentifier("subject")
                     Divider()
                     ForEach(draft.files) { file in
@@ -60,7 +60,7 @@ struct Compose: View {
                             Image(systemName:"paperclip")
                             Text(verbatim:file.name).lineLimit(1)
                             Spacer()
-                            Text(file.sizeLabel).foregroundStyle(.secondary)
+                            Text(file.sizeLabel).foregroundStyle(Color.detail)
                             Button {
                                 draft.files.removeAll { $0.id == file.id }
                             } label: { Label("Remove attachment",systemImage:"xmark.circle.fill").labelStyle(.iconOnly) }
@@ -70,7 +70,7 @@ struct Compose: View {
                         if #available(iOS 18, *) {
                             BodyField(text:$draft.body)
                         } else {
-                            TextField("Write a message",text:$draft.body,axis:.vertical)
+                            TextField("Write a message",text:$draft.body,prompt:Text("Write a message").foregroundStyle(Color.detail),axis:.vertical)
                         }
                     }.lineLimit(10...).focused($focus,equals:.body).accessibilityIdentifier("body")
                 }
@@ -94,7 +94,9 @@ struct Compose: View {
                     if sending || importingFiles { ProgressView() }
                     else {
                         Button {
-                            if draft.subject.trimmed.isEmpty { noSubject = true } else { send() }
+                            if store.needsDeliveryCheck(draft.id) { retry = true }
+                            else if draft.subject.trimmed.isEmpty { noSubject = true }
+                            else { send() }
                         } label: {
                             Label("Send",systemImage:"arrow.up.circle.fill").labelStyle(.iconOnly).font(.title2)
                         }.accessibilityIdentifier("send")
@@ -109,6 +111,13 @@ struct Compose: View {
                 Button("Send") { send() }
                 Button("Cancel",role:.cancel) {}
             }
+            .alert("Send again?",isPresented:$retry) {
+                Button("Send again",role:.destructive) { send(confirmedRetry:true) }
+                Button("Cancel",role:.cancel) {}
+            } message: { Text(MailIssue.unknownSend.localizedDescription) }
+            .alert("Mail",isPresented:Binding(get:{ problem != nil },set:{ if !$0 { problem = nil } })) {
+                Button("OK") { problem = nil }
+            } message: { Text(problem ?? "") }
             .fileImporter(isPresented:$importing,allowedContentTypes:[.data],allowsMultipleSelection:true) { result in
                 guard case .success(let urls) = result else { return }
                 importingFiles = true
@@ -123,12 +132,19 @@ struct Compose: View {
             }
             .onAppear { focus = draft.to.isEmpty ? .to : .body }
             .onChange(of:draft) { dirty = true }
-            .onChange(of:phase) { if phase == .inactive && dirty && !sending { save(close:false) } }
+            .onChange(of:phase) { if phase != .active && dirty && !sending { save(close:false) } }
             .task(id:draft) {
                 do { try await Task.sleep(for:.seconds(1)) } catch { return }
                 if dirty && !sending { save(close:false) }
             }
         }
+    }
+
+    private func recipient(_ title: LocalizedStringKey, text: Binding<String>) -> some View {
+        HStack(alignment:.firstTextBaseline,spacing:8) {
+            Text(title).font(.subheadline).foregroundStyle(Color.detail).accessibilityHidden(true)
+            TextField(title,text:text,prompt:Text(verbatim:""),axis:.vertical).addressInput()
+        }.frame(minHeight:32)
     }
 
     private func save(close: Bool) {
@@ -142,14 +158,14 @@ struct Compose: View {
         do { try store.discard(draft.id); dirty = false; store.draft = nil }
         catch { problem = MailStore.describe(error) }
     }
-    private func send() {
+    private func send(confirmedRetry: Bool = false) {
         guard !sending else { return }
         focus = nil
         sending = true
         problem = nil
         Task {
             do {
-                try await store.send(draft)
+                try await store.send(draft,confirmedRetry:confirmedRetry)
                 dirty = false
                 await store.refresh()
             } catch {
@@ -182,7 +198,7 @@ private struct BodyField: View {
     @State private var selection: TextSelection?
 
     var body: some View {
-        TextField("Write a message",text:$text,selection:$selection,axis:.vertical)
+        TextField("Write a message",text:$text,selection:$selection,prompt:Text("Write a message").foregroundStyle(Color.detail),axis:.vertical)
             .onAppear {
                 // Place the insertion point above prefilled signatures and quoted replies.
                 if text.hasPrefix("\n\n") { selection = TextSelection(insertionPoint:text.startIndex) }

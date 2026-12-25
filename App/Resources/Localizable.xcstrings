@@ -17,6 +17,38 @@
         }
       }
     },
+    "A Bcc address is also in To or Cc. Remove it from one field.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Bcc address is also in To or Cc. Remove it from one field."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Bcc-Adresse steht auch in „An“ oder „Cc“. Entferne sie aus einem der Felder."
+          }
+        }
+      }
+    },
+    "A saved draft could not be opened.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A saved draft could not be opened."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein gespeicherter Entwurf konnte nicht geöffnet werden."
+          }
+        }
+      }
+    },
     "About solidMailer": {
       "localizations": {
         "en": {
@@ -221,22 +253,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Blindkopie"
-          }
-        }
-      }
-    },
-    "Bring your inboxes together.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bring your inboxes together."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alle Posteingänge an einem Ort."
           }
         }
       }
@@ -1473,6 +1489,38 @@
         }
       }
     },
+    "Send again": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send again"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erneut senden"
+          }
+        }
+      }
+    },
+    "Send again?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send again?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erneut senden?"
+          }
+        }
+      }
+    },
     "Send without a subject?": {
       "localizations": {
         "en": {
@@ -1773,6 +1821,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Diese Nachricht überschreitet das Downloadlimit von 25 MB."
+          }
+        }
+      }
+    },
+    "This message is already being sent.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This message is already being sent."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Nachricht wird bereits gesendet."
           }
         }
       }

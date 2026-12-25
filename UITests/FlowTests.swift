@@ -9,10 +9,11 @@ final class FlowTests: XCTestCase {
         add(shot)
     }
 
-    private func launch(_ language: String, sample: Bool = false) -> XCUIApplication {
+    private func launch(_ language: String, sample: Bool = false, large: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages","("+language+")","-AppleLocale",language == "de" ? "de_DE" : "en_US"]
+        if large { app.launchArguments += ["-UIPreferredContentSizeCategoryName","UICTContentSizeCategoryXXXL"] }
         if sample { app.launchArguments.append("--sample-inboxes") }
         app.launch()
         return app
@@ -20,10 +21,18 @@ final class FlowTests: XCTestCase {
 
     func testGermanSetup() {
         let app = launch("de")
-        snapshot("setup-de")
         XCTAssertTrue(app.staticTexts["Postfach hinzufügen"].waitForExistence(timeout:12))
         XCTAssertTrue(app.textFields["email"].exists)
         XCTAssertTrue(app.secureTextFields["password"].exists)
+        snapshot("setup-de")
+        app.terminate()
+    }
+
+    func testLargeTextSetup() {
+        let app = launch("de",large:true)
+        XCTAssertTrue(app.staticTexts["Postfach hinzufügen"].waitForExistence(timeout:15))
+        XCTAssertTrue(app.textFields["email"].exists)
+        snapshot("setup-large-de")
         app.terminate()
     }
 

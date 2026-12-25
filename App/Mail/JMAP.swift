@@ -42,10 +42,51 @@ struct JMAPSession {
     }
 }
 
-private final class NoRedirect: NSObject, URLSessionTaskDelegate {
+// Each transfer has a dedicated delegate. URLSession serializes its callbacks.
+// Stop at the byte limit even for compressed responses or missing Content-Length.
+private final class JMAPResponse: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    private let limit: Int
+    private let result: AsyncThrowingStream<Data,Error>.Continuation
+    private var data = Data()
+
+    init(limit: Int, result: AsyncThrowingStream<Data,Error>.Continuation) {
+        self.limit = limit
+        self.result = result
+    }
+
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
         completionHandler(nil)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        let issue: MailIssue
+        switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
+        case 200,201:
+            if response.expectedContentLength <= limit { completionHandler(.allow); return }
+            issue = .size
+        case 401,403: issue = .login
+        case 413: issue = .size
+        case 300...399: issue = .server
+        default: issue = .response
+        }
+        result.finish(throwing:issue)
+        completionHandler(.cancel)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive chunk: Data) {
+        guard chunk.count <= limit - data.count else {
+            result.finish(throwing:MailIssue.size)
+            dataTask.cancel()
+            return
+        }
+        data.append(chunk)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if let error { result.finish(throwing:error) }
+        else { result.yield(data); result.finish() }
     }
 }
 
@@ -60,7 +101,7 @@ actor JMAP: MailTransport {
         config.httpShouldSetCookies = false
         config.timeoutIntervalForRequest = 30
         config.timeoutIntervalForResource = 90
-        return URLSession(configuration: config, delegate: NoRedirect(), delegateQueue: nil)
+        return URLSession(configuration:config)
     }()
 
     init(account: Account, credentials: Credentials) {
@@ -77,24 +118,22 @@ actor JMAP: MailTransport {
         if body != nil { req.setValue(type, forHTTPHeaderField: "Content-Type") }
         let auth = Data((account.login + ":" + credentials.password).utf8).base64EncodedString()
         req.setValue("Basic " + auth, forHTTPHeaderField: "Authorization")
-        let file: URL
-        let response: URLResponse
-        do { (file, response) = try await Self.client.download(for: req) }
-        catch let e as URLError {
+        let (response, result) = AsyncThrowingStream<Data,Error>.makeStream()
+        let receiver = JMAPResponse(limit:limit,result:result)
+        let task = Self.client.dataTask(with:req)
+        task.delegate = receiver
+        defer { withExtendedLifetime(receiver) {} }
+        do {
+            return try await withTaskCancellationHandler {
+                task.resume()
+                for try await value in response { return value }
+                throw CancellationError()
+            } onCancel: { task.cancel() }
+        } catch let e as URLError {
             if e.code == .cancelled { throw CancellationError() }
             if (-1206 ... -1200).contains(e.errorCode) { throw MailIssue.certificate }
             throw MailIssue.network
         }
-        defer { try? FileManager.default.removeItem(at: file) }
-        switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
-        case 200...299: break
-        case 401,403: throw MailIssue.login
-        case 413: throw MailIssue.size
-        case 300...399: throw MailIssue.server
-        default: throw MailIssue.response
-        }
-        guard let count = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize, count <= limit else { throw MailIssue.size }
-        return try Data(contentsOf: file)
     }
 
     private func object(_ data: Data) throws -> Fields {
@@ -124,22 +163,31 @@ actor JMAP: MailTransport {
         let reply = try await object(request(session.api, body: JSONSerialization.data(withJSONObject: body)))
         guard let methods = reply["methodResponses"] as? [[Any]], let first = methods.first, first.count == 3,
               first[0] as? String == name, first[2] as? String == "a", let response = first[1] as? Fields else { throw MailIssue.response }
+        guard response.string("accountId") == session.owner else { throw MailIssue.response }
         for key in ["notCreated","notUpdated","notDestroyed"] {
             if let failed = response[key] as? Fields, !failed.isEmpty { throw MailIssue.refused }
         }
         if name == "EmailSubmission/set" {
-            guard let created = response["created"] as? Fields, created["send"] != nil else { throw MailIssue.unknownSend }
-            guard methods.count > 1, methods[1].count == 3, methods[1][0] as? String == "Email/set",
-                  let update = methods[1][1] as? Fields, let updated = update["updated"] as? Fields,
-                  !updated.isEmpty else { throw MailIssue.sentCopy }
+            guard let created = response["created"] as? Fields, let receipt = created["send"] as? Fields,
+                  !receipt.string("id").isEmpty else { throw MailIssue.unknownSend }
+            guard let create = args["create"] as? Fields, let send = create["send"] as? Fields,
+                  methods.count > 1, methods[1].count == 3, methods[1][0] as? String == "Email/set",
+                  methods[1][2] as? String == "a", let update = methods[1][1] as? Fields,
+                  update.string("accountId") == session.owner, let updated = update["updated"] as? Fields,
+                  updated.keys.contains(send.string("emailId")) else { throw MailIssue.sentCopy }
         }
         return response
     }
 
     func folders() async throws -> [Folder] {
         let response = try await call("Mailbox/get", ["properties":["id","name","role","unreadEmails"]])
-        return response.objects("list").map {
-            Folder(id:$0.string("id"), name:$0.string("name"), role:$0.string("role"), unread:$0["unreadEmails"] as? Int)
+        guard let rows = response["list"] as? [Fields] else { throw MailIssue.response }
+        var unique = Set<String>()
+        return try rows.map { row in
+            let id = row.string("id")
+            guard !id.isEmpty, unique.insert(id).inserted else { throw MailIssue.response }
+            return Folder(id:id, name:row.string("name"), role:row["role"] as? String ?? "other",
+                          unread:row["unreadEmails"] as? Int)
         }
     }
 
@@ -164,7 +212,12 @@ actor JMAP: MailTransport {
         if ids.isEmpty { return MailPage(items:[], next:nil) }
         let fields = ["id","blobId","subject","from","to","keywords","preview","receivedAt","hasAttachment","size"]
         let emails = try await call("Email/get", ["ids":ids, "properties":fields])
-        let items = try emails.objects("list").map { try Self.letter($0, at:location) }
+        guard let records = emails["list"] as? [Fields] else { throw MailIssue.response }
+        let requested = Set(ids)
+        let items = try records.map { row in
+            guard requested.contains(row.string("id")) else { throw MailIssue.response }
+            return try Self.letter(row, at:location)
+        }
         return MailPage(items:items, next:ids.count == limit ? offset+limit : nil)
     }
 
@@ -200,6 +253,7 @@ actor JMAP: MailTransport {
     func verifySending() async throws { _ = try await identity() }
 
     func send(_ delivery: Delivery, folders: [Folder]) async throws {
+        guard delivery.account == account else { throw MailIssue.changed }
         let info = try await session()
         let identity = try await identity()
         guard let drafts = folders.first(where: { $0.role == .drafts }),
@@ -208,7 +262,8 @@ actor JMAP: MailTransport {
         var attachments = [Fields]()
         for file in draft.files {
             let upload = try await object(request(info.transfer(info.upload), body:file.data, type:file.type))
-            guard let blob = upload["blobId"] as? String else { throw MailIssue.response }
+            guard upload.string("accountId") == info.owner, let blob = upload["blobId"] as? String,
+                  !blob.isEmpty else { throw MailIssue.response }
             attachments.append(["blobId":blob,"type":file.type,"name":file.name])
         }
         var message: Fields = [

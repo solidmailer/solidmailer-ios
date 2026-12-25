@@ -1,0 +1,40 @@
+name: iOS
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: xcode-27
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build and test on iPhone, iPad and iPhone Duo
+        run: |
+          if [ -d /Applications/Xcode_27.2.app ]; then
+            export DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer
+          fi
+          Scripts/check.sh
+      - name: Export screenshots
+        if: always()
+        run: |
+          for result in .build/*.xcresult; do
+            if [ -d "$result" ]; then
+              xcrun xcresulttool export attachments --path "$result" --output-path "Screenshots/$(basename "$result")"
+            fi
+          done
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: Simulator-results
+          path: |
+            Screenshots/
+            SolidMailer.xcodeproj/
+          retention-days: 7

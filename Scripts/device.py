@@ -12,6 +12,6 @@ for runtime in sorted(devices,reverse=True):
         if {"phone":name.startswith("iPhone") and "Duo" not in name,
             "tablet":name.startswith("iPad"),"duo":"iPhone Duo" in name}[kind]:
             print(name,runtime,file=sys.stderr)
-            print(device["udid"])
+            print(device["deviceTypeIdentifier"],runtime)
             sys.exit(0)
 sys.exit(f"No installed iOS simulator for {kind}")

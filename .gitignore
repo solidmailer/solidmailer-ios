@@ -10,3 +10,6 @@ xcuserdata/
 *.ipa
 *.xcarchive
 .env
+/SolidMailer.xcodeproj/
+/Screenshots/
+__pycache__/

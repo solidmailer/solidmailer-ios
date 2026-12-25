@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-26
+          - runner: macos-26-intel
             devices: phone tablet
           - runner: xcode-27
             devices: duo
@@ -24,12 +24,15 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Build and test on ${{ matrix.devices }}
+      - name: Choose Xcode for ${{ matrix.devices }}
         run: |
           if [ -d /Applications/Xcode_27.2.app ]; then
-            export DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer
+            echo "DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer" >> "$GITHUB_ENV"
           fi
-          Scripts/check.sh ${{ matrix.devices }}
+      - name: Build application and tests
+        run: IOS_CHECK_PHASE=build Scripts/check.sh
+      - name: Run simulator tests
+        run: IOS_CHECK_PHASE=test Scripts/check.sh ${{ matrix.devices }}
       - name: Export screenshots
         if: always()
         run: |

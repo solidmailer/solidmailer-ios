@@ -1,0 +1,62 @@
+# solidMailer for iOS
+
+[![iOS](https://github.com/solidmailer/solidmailer-ios/actions/workflows/ios.yml/badge.svg)](https://github.com/solidmailer/solidmailer-ios/actions/workflows/ios.yml)
+[![iOS 17+](https://img.shields.io/badge/iOS-17%2B-126b5c)](project.yml)
+[![MIT](https://img.shields.io/badge/license-MIT-126b5c)](LICENSE)
+
+A SwiftUI email client for iPhone, iPad and iPhone Duo. Use [solidMailer](https://www.solidmailer.dev/) or your own mail host. Add multiple accounts and switch between individual folders and **All inboxes**.
+
+## Connect a mailbox
+
+Enter your email address and mailbox password or app password. Choose the protocol and enter the server hostname without a URL path. Use the server name covered by its TLS certificate.
+
+| Account | Incoming | Sending |
+| --- | --- | --- |
+| solidMailer or JMAP | HTTPS on 443 | JMAP Submission |
+| IMAP | TLS on 993 or STARTTLS on 143 | SMTP over TLS on 465 or STARTTLS on 587 |
+| POP3 | TLS on 995 or STARTTLS on 110 | SMTP over TLS on 465 or STARTTLS on 587 |
+
+For **solidMailer**, enter the mail server hostname and choose JMAP. Generate an [app password](https://github.com/solidmailer/solidmailer/blob/main/docs/CLIENT-ACCESS.md) with JMAP access. The administrator REST API can stay disabled.
+
+For IMAP or POP3, confirm both server names before connecting. By default the SMTP server receives the same login. Use **Advanced settings** for custom ports, another username or separate SMTP credentials. Turn off **Save a copy in Sent** if your provider already saves outgoing messages.
+
+- Tap the mailbox title to switch accounts. Use **Mailboxes** for folders and local drafts.
+- Pull to refresh. Filter unread or starred messages and search loaded headers and previews. Load older mail to expand the search.
+- Open a message to reply, reply all, forward or save attachments to Files. Swipe a row for read status, starring, archiving or trash where supported.
+- Compose with a sender picker, Cc, Bcc, attachments and account signatures. Unsent drafts are saved locally. Removing an account removes its local drafts.
+- English is the default. Choose German in iOS language settings. Translations live in the [String Catalog](App/Resources/Localizable.xcstrings).
+
+## Privacy and current limits
+
+Credentials are stored in the device Keychain. Account details, local drafts and recent header summaries use iOS file protection and are excluded from backup. The app talks directly to your mail servers. The reader renders plain text, including a local conversion of HTML messages. It does not retrieve remote images.
+
+JMAP requires HTTP Basic authentication over HTTPS, a matching sending identity, submission support and same-origin service URLs. IMAP and POP3 support password or app-password login. Providers requiring interactive OAuth sign-in need additional integration. POP3 only reads the inbox. Read status and stars for POP3 are local. Folder operations depend on server support.
+
+Refresh runs in the foreground. There is no push service. Reading uncached content requires a connection. Incoming messages are limited to 25 MiB. Outgoing attachments share a 15 MiB limit. Your provider may set smaller limits.
+
+## Build in Xcode
+
+On a Mac with Xcode and Git, clone this repository and run the following commands.
+
+```sh
+git clone https://github.com/solidmailer/solidmailer-ios.git
+cd solidmailer-ios
+./Scripts/bootstrap.sh
+open SolidMailer.xcodeproj
+```
+
+The bootstrap script fetches pinned MailCore2 sources and XcodeGen, verifies the generator archive and creates the Xcode project from `project.yml`. Run the SolidMailer scheme on an iOS 17 or newer simulator. To install on a personal device, choose your development team and an available bundle identifier in Xcode.
+
+## Check the app
+
+```sh
+python3 Scripts/check-strings.py
+./Scripts/check.sh phone tablet
+./Scripts/check.sh duo
+```
+
+The Duo check needs Xcode 27.1 or later and an installed iPhone Duo simulator runtime. The test script creates disposable simulators, trusts a short-lived test CA in those simulators and removes them afterward. The TLS fixtures listen only on loopback. Test messages stay inside the fixture. The sample inboxes are available in Debug builds with the launch argument `--sample-inboxes`.
+
+## License
+
+The iOS client is [MIT licensed](LICENSE). See [third-party notices](App/Resources/Notices.txt) for the mail libraries. The [solidMailer server](https://github.com/solidmailer/solidmailer) has its own license.

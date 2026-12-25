@@ -15,13 +15,17 @@ fi
 # Only these pinned source dependencies are needed for Apple's SDKs.
 git -C "$mc" submodule update --init --depth 1 --jobs 3 deps/ctemplate deps/tidy-html5 deps/libetpan
 git -C "$mc/deps/libetpan" submodule update --init --depth 1 dependencies/submodules/json-c
-# Xcode 27 requires a default language for the dependency's localized resources.
+# Root-path targets otherwise pull MailCore's example macOS XIB into iOS builds.
+# Generate the same local-only manifest fix on every bootstrap.
 python3 - <<'FIX'
 from pathlib import Path
-manifest = Path(".deps/MailCore2/Package.swift")
-source = manifest.read_text()
-if 'defaultLocalization:' not in source:
-    manifest.write_text(source.replace('name: "MailCore2",', 'name: "MailCore2", defaultLocalization: "en",', 1))
+from subprocess import check_output
+folder = Path(".deps/MailCore2")
+source = check_output(["git","show","HEAD:Package.swift"], cwd=folder, text=True)
+source = source.replace('name: "MailCore2",', 'name: "MailCore2", defaultLocalization: "en",', 1)
+source = source.replace('exclude: [', 'exclude: ["example",')
+source = source.replace('path: ".",\n            sources:', 'path: ".", exclude: ["example"],\n            sources:')
+(folder / "Package.swift").write_text(source)
 FIX
 if [[ ! -x .deps/xcodegen/bin/xcodegen ]]; then
     curl -fsSL --retry 3 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o .deps/xcodegen.zip

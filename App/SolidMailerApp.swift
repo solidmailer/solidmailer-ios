@@ -72,7 +72,8 @@ private struct KeyboardDismissal: UIViewRepresentable {
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,shouldReceive touch: UITouch) -> Bool {
             var view = touch.view
             while let current = view {
-                if current is UITextInput || current is UISearchBar { return false }
+                if current is UITextInput || current is UISearchBar || current is UINavigationBar
+                    || current is UIToolbar || current is UIControl { return false }
                 view = current.superview
             }
             return true

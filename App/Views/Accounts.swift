@@ -241,6 +241,7 @@ private struct PasswordField: View {
             .accessibilityLabel(revealed ? String(localized:"Hide password") : String(localized:"Show password"))
             .accessibilityIdentifier(id+"-visibility")
         }
+        .listRowInsets(EdgeInsets(top:4,leading:16,bottom:4,trailing:8))
         .sensoryFeedback(.selection,trigger:revealed) { _, _ in phase == .active }
         .onChange(of:phase) { if phase != .active { revealed = false } }
         .onDisappear { revealed = false }

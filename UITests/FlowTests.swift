@@ -46,6 +46,14 @@ final class FlowTests: XCTestCase {
         app.terminate()
     }
 
+    private func assertEntry(_ field: XCUIElement, equals expected: String,
+                             file: StaticString = #filePath,line: UInt = #line) {
+        // Remote simulators can finish typing after typeText returns.
+        let match = NSPredicate(format:"value == %@",expected)
+        let updated = XCTNSPredicateExpectation(predicate:match,object:field)
+        XCTAssertEqual(XCTWaiter.wait(for:[updated],timeout:15),.completed,file:file,line:line)
+    }
+
     func testPasswordRoundTripAndKeyboardDismissal() {
         let app = launch("en")
         let toggle = app.buttons["password-visibility"].firstMatch
@@ -59,7 +67,7 @@ final class FlowTests: XCTestCase {
         let tutorial = app.buttons["Continue"].firstMatch
         if tutorial.waitForExistence(timeout:5) && tutorial.isHittable { tutorial.tap() }
         field.typeText("sample123")
-        XCTAssertEqual(field.value as? String,"sample123")
+        assertEntry(field,equals:"sample123")
         let keyboardWasVisible = keyboard.exists
         app.staticTexts["Add your mailbox"].firstMatch.tap()
         if keyboardWasVisible {
@@ -71,14 +79,14 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.secureTextFields["password"].waitForExistence(timeout:8))
         toggle.tap()
         XCTAssertTrue(field.waitForExistence(timeout:8))
-        XCTAssertEqual(field.value as? String,"sample123")
+        assertEntry(field,equals:"sample123")
         app.terminate()
         app.launchArguments.removeAll { $0 == "--reset-test-setup" }
         app.launch()
         XCTAssertTrue(app.secureTextFields["password"].waitForExistence(timeout:15))
         toggle.tap()
         XCTAssertTrue(field.waitForExistence(timeout:8))
-        XCTAssertEqual(field.value as? String,"sample123")
+        assertEntry(field,equals:"sample123")
         app.terminate()
     }
 
@@ -103,8 +111,11 @@ final class FlowTests: XCTestCase {
         snapshot("reader")
         reply.tap()
         let send = app.buttons["send"].firstMatch
-        // The first keyboard activation on a new simulator can block accessibility queries.
+        // The iPad sheet moves up when its keyboard appears. Resolve the Send
+        // button after that move, including on a freshly booted simulator.
+        _ = app.keyboards.firstMatch.waitForExistence(timeout:15)
         XCTAssertTrue(send.waitForExistence(timeout:30))
+        XCTAssertTrue(send.isHittable)
         snapshot("reply")
         send.tap()
         XCTAssertTrue(app.staticTexts["notice"].firstMatch.waitForExistence(timeout:6))

@@ -59,12 +59,20 @@ private final class JMAPResponse: NSObject, URLSessionDataDelegate, @unchecked S
         completionHandler(nil)
     }
 
+    private func oversized(_ response: URLResponse?) -> Bool {
+        guard let response else { return false }
+        if response.expectedContentLength > limit { return true }
+        guard let length = (response as? HTTPURLResponse)?.value(forHTTPHeaderField:"Content-Length"),
+              let declared = UInt64(length) else { return false }
+        return declared > UInt64(limit)
+    }
+
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
                     completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
         let issue: MailIssue
         switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
         case 200,201:
-            if response.expectedContentLength <= limit { completionHandler(.allow); return }
+            if !oversized(response) { completionHandler(.allow); return }
             issue = .size
         case 401,403: issue = .login
         case 413: issue = .size
@@ -76,7 +84,7 @@ private final class JMAPResponse: NSObject, URLSessionDataDelegate, @unchecked S
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive chunk: Data) {
-        guard chunk.count <= limit - data.count else {
+        guard chunk.count <= limit - data.count, !data.isEmpty || !oversized(dataTask.response) else {
             result.finish(throwing:MailIssue.size)
             dataTask.cancel()
             return
@@ -86,7 +94,7 @@ private final class JMAPResponse: NSObject, URLSessionDataDelegate, @unchecked S
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         // Foundation can detect a truncated HTTP body before the response callback.
-        if let response = task.response, response.expectedContentLength > limit {
+        if oversized(task.response) {
             result.finish(throwing:MailIssue.size)
         } else if let error { result.finish(throwing:error) }
         else { result.yield(data); result.finish() }

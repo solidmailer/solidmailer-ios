@@ -50,13 +50,14 @@ class JMAP(http.server.BaseHTTPRequestHandler):
             self.reply(MESSAGE)
         elif self.path == "/blob/owner/oversize/message.eml":
             self.send_response(200)
+            self.send_header("Content-Type","message/rfc822")
             self.send_header("Content-Length", str(26 * 1024 * 1024))
             self.end_headers()
-            # Keep the connection open so a strict HTTP client has a chance to
-            # reject the announced length without receiving a truncated body.
-            self.wfile.write(HEADER)
-            self.connection.settimeout(4)
+            # Supply enough bytes for HTTP content detection. A client that
+            # ignores Content-Length will stall and get a truncated-body error.
+            self.connection.settimeout(5)
             try:
+                self.wfile.write(HEADER + b"0" * 65536)
                 self.connection.recv(1)
             except OSError:
                 pass

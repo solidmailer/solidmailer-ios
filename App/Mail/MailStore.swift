@@ -22,6 +22,7 @@ final class MailStore {
     private(set) var drafts: [Draft] = []
     private(set) var changing = Set<MessageID>()
     private(set) var refreshing = false
+    private(set) var extended = Set<Location>()
     private(set) var more = [Location:Int]()
     private(set) var storageUnavailable = false
     var scope: Scope? = .all {
@@ -189,6 +190,7 @@ final class MailStore {
         loadID = UUID()
         revision += 1
         refreshing = false
+        extended = extended.filter { $0.account != owner }
         more = more.filter { $0.key.account != owner }
         failures[owner] = nil
         scope = .all
@@ -236,6 +238,7 @@ final class MailStore {
                     copy.starred = flags.starred
                     return copy
                 }.sorted { $0.date > $1.date }
+                if older { extended.insert(location) } else { extended.remove(location) }
                 more[location] = page.next
                 failures[a.id] = nil
             } catch is CancellationError { return }

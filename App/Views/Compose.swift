@@ -1,0 +1,165 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct Compose: View {
+    @Environment(MailStore.self) private var store
+    @Environment(\.scenePhase) private var phase
+    @State private var draft: Draft
+    @State private var expanded: Bool
+    @State private var importing = false
+    @State private var confirming = false
+    @State private var noSubject = false
+    @State private var sending = false
+    @State private var importingFiles = false
+    @State private var problem: String?
+    @State private var dirty = false
+    @FocusState private var focus: Field?
+    private enum Field { case to, subject, body }
+
+    init(initial: Draft) {
+        // The sheet owns an editable snapshot until it is saved, discarded or sent.
+        _draft = State(initialValue:initial)
+        _expanded = State(initialValue:!initial.cc.isEmpty || !initial.bcc.isEmpty)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment:.leading,spacing:12) {
+                    if let problem { Feedback(text:problem) }
+                    Picker("From",selection:$draft.account) {
+                        ForEach(store.data.accounts) { owner in
+                            Text(verbatim:owner.email).tag(owner.id)
+                        }
+                    }.pickerStyle(.menu).accessibilityIdentifier("sender")
+                    Divider()
+                    HStack {
+                        TextField("To",text:$draft.to,axis:.vertical).addressInput().focused($focus,equals:.to)
+                            .accessibilityIdentifier("to")
+                        if !expanded {
+                            Button("Cc, Bcc") { expanded = true }.font(.subheadline)
+                        }
+                    }
+                    if expanded {
+                        Divider()
+                        TextField("Cc",text:$draft.cc,axis:.vertical).addressInput()
+                        Divider()
+                        TextField("Bcc",text:$draft.bcc,axis:.vertical).addressInput()
+                    }
+                    Divider()
+                    TextField("Subject",text:$draft.subject).font(.headline).focused($focus,equals:.subject)
+                        .accessibilityIdentifier("subject")
+                    Divider()
+                    ForEach(draft.files) { file in
+                        HStack(spacing:10) {
+                            Image(systemName:"paperclip")
+                            Text(verbatim:file.name).lineLimit(1)
+                            Spacer()
+                            Text(file.sizeLabel).foregroundStyle(.secondary)
+                            Button {
+                                draft.files.removeAll { $0.id == file.id }
+                            } label: { Label("Remove attachment",systemImage:"xmark.circle.fill").labelStyle(.iconOnly) }
+                        }.font(.subheadline).padding(10).background(Color.mist,in:RoundedRectangle(cornerRadius:10))
+                    }
+                    TextField("Write a message",text:$draft.body,axis:.vertical)
+                        .lineLimit(10...).focused($focus,equals:.body).accessibilityIdentifier("body")
+                }
+                .padding().disabled(sending)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle("New message")
+            .navigationBarTitleDisplayMode(.inline)
+            .interactiveDismissDisabled(!draft.empty || sending || importingFiles)
+            .toolbar {
+                ToolbarItem(placement:.cancellationAction) {
+                    Button("Cancel") {
+                        if draft.empty { discard() } else { confirming = true }
+                    }.disabled(sending).accessibilityIdentifier("cancel")
+                }
+                ToolbarItemGroup(placement:.confirmationAction) {
+                    Button { importing = true } label: { Label("Attach file",systemImage:"paperclip") }
+                        .disabled(sending || importingFiles)
+                    if sending || importingFiles { ProgressView() }
+                    else {
+                        Button {
+                            if draft.subject.trimmed.isEmpty { noSubject = true } else { send() }
+                        } label: {
+                            Label("Send",systemImage:"arrow.up.circle.fill").labelStyle(.iconOnly).font(.title2)
+                        }.accessibilityIdentifier("send")
+                    }
+                }
+            }
+            .confirmationDialog("Keep this draft?",isPresented:$confirming,titleVisibility:.visible) {
+                Button("Save draft") { save(close:true) }
+                Button("Discard",role:.destructive) { discard() }
+            }
+            .alert("Send without a subject?",isPresented:$noSubject) {
+                Button("Send") { send() }
+                Button("Cancel",role:.cancel) {}
+            }
+            .fileImporter(isPresented:$importing,allowedContentTypes:[.data],allowsMultipleSelection:true) { result in
+                guard case .success(let urls) = result else { return }
+                importingFiles = true
+                let remaining = Attachment.maxTotal - draft.files.reduce(0) { $0+$1.data.count }
+                Task {
+                    defer { importingFiles = false }
+                    do {
+                        let files = try await Self.load(urls,remaining:remaining)
+                        draft.files.append(contentsOf:files)
+                    } catch { problem = MailIssue.attachment.localizedDescription }
+                }
+            }
+            .onAppear { focus = draft.to.isEmpty ? .to : .body }
+            .onChange(of:draft) { dirty = true }
+            .onChange(of:phase) { if phase == .inactive && dirty && !sending { save(close:false) } }
+            .task(id:draft) {
+                do { try await Task.sleep(for:.seconds(1)) } catch { return }
+                if dirty && !sending { save(close:false) }
+            }
+        }
+    }
+
+    private func save(close: Bool) {
+        do {
+            try store.save(draft)
+            dirty = false
+            if close { store.draft = nil }
+        } catch { problem = MailStore.describe(error) }
+    }
+    private func discard() {
+        do { try store.discard(draft.id); dirty = false; store.draft = nil }
+        catch { problem = MailStore.describe(error) }
+    }
+    private func send() {
+        guard !sending else { return }
+        focus = nil
+        sending = true
+        problem = nil
+        Task {
+            do {
+                try await store.send(draft)
+                dirty = false
+                await store.refresh()
+            } catch {
+                problem = MailStore.describe(error)
+                sending = false
+            }
+        }
+    }
+
+    nonisolated private static func load(_ urls: [URL], remaining: Int) async throws -> [Attachment] {
+        var budget = remaining
+        return try urls.map { url in
+            let granted = url.startAccessingSecurityScopedResource()
+            defer { if granted { url.stopAccessingSecurityScopedResource() } }
+            let values = try url.resourceValues(forKeys:[.fileSizeKey,.isRegularFileKey,.contentTypeKey])
+            guard values.isRegularFile == true, let size = values.fileSize, size <= budget else { throw MailIssue.attachment }
+            let handle = try FileHandle(forReadingFrom:url)
+            defer { try? handle.close() }
+            let data = try handle.read(upToCount:budget+1) ?? Data()
+            guard data.count == size else { throw MailIssue.attachment }
+            budget -= size
+            return Attachment(name:url.lastPathComponent,type:values.contentType?.preferredMIMEType ?? "",data:data)
+        }
+    }
+}

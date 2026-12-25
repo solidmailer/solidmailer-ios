@@ -1,9 +1,57 @@
 import XCTest
 
+@MainActor
 final class FlowTests: XCTestCase {
-    @MainActor func testLaunch() {
+    private func snapshot(_ name: String) {
+        let shot = XCTAttachment(screenshot:XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    private func launch(_ language: String, sample: Bool = false) -> XCUIApplication {
+        continueAfterFailure = false
         let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages","("+language+")","-AppleLocale",language == "de" ? "de_DE" : "en_US"]
+        if sample { app.launchArguments.append("--sample-inboxes") }
         app.launch()
-        XCTAssertTrue(app.staticTexts["solidMailer"].waitForExistence(timeout: 10))
+        return app
+    }
+
+    func testGermanSetup() {
+        let app = launch("de")
+        snapshot("setup-de")
+        XCTAssertTrue(app.staticTexts["Postfach hinzufügen"].waitForExistence(timeout:12))
+        XCTAssertTrue(app.textFields["email"].exists)
+        XCTAssertTrue(app.secureTextFields["password"].exists)
+        app.terminate()
+    }
+
+    func testSwitchAndReply() {
+        let app = launch("en",sample:true)
+        let menu = app.buttons["account-menu"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout:12))
+        let work = app.descendants(matching:.any)["letter-studio0"].firstMatch
+        XCTAssertTrue(work.waitForExistence(timeout:8))
+        snapshot("all-inboxes")
+        menu.tap()
+        let personal = app.buttons["switch-home@example.test"].firstMatch
+        XCTAssertTrue(personal.waitForExistence(timeout:6))
+        personal.tap()
+        let subject = app.descendants(matching:.any)["letter-home0"].firstMatch
+        XCTAssertTrue(subject.waitForExistence(timeout:6))
+        XCTAssertFalse(work.exists)
+        snapshot("account")
+        subject.tap()
+        let reply = app.buttons["reply"].firstMatch
+        XCTAssertTrue(reply.waitForExistence(timeout:8))
+        snapshot("reader")
+        reply.tap()
+        let send = app.buttons["send"].firstMatch
+        XCTAssertTrue(send.waitForExistence(timeout:6))
+        snapshot("reply")
+        send.tap()
+        XCTAssertTrue(app.staticTexts["notice"].firstMatch.waitForExistence(timeout:6))
+        app.terminate()
     }
 }

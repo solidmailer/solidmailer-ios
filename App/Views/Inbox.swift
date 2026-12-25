@@ -1,0 +1,290 @@
+import SwiftUI
+
+struct MailWindow: View {
+    @Environment(MailStore.self) private var store
+    @Environment(\.scenePhase) private var phase
+    @State private var column = NavigationSplitViewColumn.content
+    @State private var settings = false
+    @State private var adding = false
+    @State private var refreshed = Date.distantPast
+
+    var body: some View {
+        @Bindable var store = store
+        NavigationSplitView(preferredCompactColumn:$column) {
+            Sidebar(settings:$settings,adding:$adding)
+                .navigationSplitViewColumnWidth(min:240,ideal:265)
+        } content: {
+            InboxView(settings:$settings,adding:$adding)
+                .navigationSplitViewColumnWidth(min:300,ideal:370)
+        } detail: {
+            if let id = store.selection, let letter = store.message(id) {
+                Reader(letter:letter).id(id)
+            } else {
+                ContentUnavailableView {
+                    Image("mark").resizable().frame(width:48,height:48).accessibilityHidden(true)
+                    Text("Select a message")
+                }
+            }
+        }
+        .navigationSplitViewStyle(.balanced)
+        .onChange(of:store.scope) { if store.scope != nil { column = .content } }
+        .onChange(of:store.selection) { column = store.selection == nil ? .content : .detail }
+        .sheet(isPresented:$settings) { Settings() }
+        .sheet(isPresented:$adding) { AddAccount() }
+        .sheet(item:$store.draft) { draft in Compose(initial:draft) }
+        .task(id:store.scope) { await store.refresh(); refreshed = Date() }
+        .task(id:phase) {
+            guard phase == .active else { return }
+            while !Task.isCancelled {
+                do { try await Task.sleep(for:.seconds(60)) } catch { return }
+                if !store.refreshing && store.selection == nil && store.draft == nil && store.extended.isDisjoint(with:store.locations)
+                    && Date().timeIntervalSince(refreshed) > 55 {
+                    await store.refresh()
+                    refreshed = Date()
+                }
+            }
+        }
+        .alert("Mail",isPresented:Binding(get:{ store.alert != nil },set:{ if !$0 { store.alert = nil } })) {
+            Button("OK") { store.alert = nil }
+        } message: { Text(store.alert ?? "") }
+        .overlay(alignment:.bottom) {
+            if let notice = store.notice {
+                Text(notice).font(.subheadline.weight(.medium)).padding()
+                    .background(.regularMaterial,in:RoundedRectangle(cornerRadius:16))
+                    .padding().accessibilityIdentifier("notice")
+                    .task(id:notice) {
+                        try? await Task.sleep(for:.seconds(4))
+                        if !Task.isCancelled { store.notice = nil }
+                    }
+            }
+        }
+    }
+}
+
+private struct Sidebar: View {
+    @Environment(MailStore.self) private var store
+    @Binding var settings: Bool
+    @Binding var adding: Bool
+
+    var body: some View {
+        @Bindable var store = store
+        List(selection:$store.scope) {
+            Section {
+                NavigationLink(value:Scope.all) { Label("All inboxes",systemImage:"tray.2") }
+                NavigationLink(value:Scope.drafts) {
+                    Label("Local drafts",systemImage:"square.and.pencil").badge(store.drafts.count)
+                }
+            }
+            ForEach(store.data.accounts) { account in
+                Section {
+                    ForEach(ordered(account)) { folder in
+                        NavigationLink(value:Scope.folder(Location(account:account.id,folder:folder.id))) {
+                            Label(folder.title,systemImage:folder.role.icon).badge(folder.unread ?? 0)
+                        }
+                    }
+                } header: {
+                    Text(verbatim:account.title).textCase(nil).lineLimit(1)
+                }
+            }
+            Button { adding = true } label: { Label("Add account",systemImage:"plus.circle") }
+        }
+        .navigationTitle("Mailboxes")
+        .toolbar {
+            ToolbarItem(placement:.bottomBar) {
+                Button { settings = true } label: { Label("Settings",systemImage:"gearshape") }
+            }
+        }
+    }
+
+    private func ordered(_ account: Account) -> [Folder] {
+        store.folders(account.id).sorted {
+            let a = Role.allCases.firstIndex(of:$0.role) ?? 0
+            let b = Role.allCases.firstIndex(of:$1.role) ?? 0
+            return a == b ? $0.title.localizedStandardCompare($1.title) == .orderedAscending : a < b
+        }
+    }
+}
+
+private struct InboxView: View {
+    @Environment(MailStore.self) private var store
+    @Binding var settings: Bool
+    @Binding var adding: Bool
+    @State private var discard: Draft?
+
+    var body: some View {
+        @Bindable var store = store
+        Group {
+            if store.scope == .drafts {
+                draftList
+            } else {
+                messageList.searchable(text:$store.search,prompt:"Search loaded mail")
+            }
+        }
+        .listStyle(.plain)
+        .navigationTitle(store.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement:.principal) {
+                Menu {
+                    Button { store.scope = .all } label: { Label("All inboxes",systemImage:"tray.2") }
+                        .accessibilityIdentifier("all-inboxes")
+                    ForEach(store.data.accounts) { owner in
+                        Button {
+                            if let box = store.inbox(owner.id) { store.scope = .folder(box) }
+                        } label: {
+                            Label(owner.title,systemImage:store.currentAccount?.id == owner.id ? "checkmark" : "tray")
+                        }.disabled(store.inbox(owner.id) == nil).accessibilityIdentifier("switch-"+owner.email)
+                    }
+                    Divider()
+                    Button { store.scope = .drafts } label: { Label("Local drafts",systemImage:"doc") }
+                        .accessibilityIdentifier("drafts")
+                    Button { adding = true } label: { Label("Add account",systemImage:"plus") }
+                    Button { settings = true } label: { Label("Settings",systemImage:"gearshape") }
+                } label: {
+                    VStack(spacing:0) {
+                        HStack(spacing:4) {
+                            Text(store.title).font(.headline).foregroundStyle(.primary)
+                            Image(systemName:"chevron.down").font(.caption2.bold())
+                        }
+                        if let owner = store.currentAccount {
+                            Text(verbatim:owner.title).font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }.lineLimit(1)
+                }.accessibilityLabel("Switch mailbox").accessibilityIdentifier("account-menu")
+            }
+            if store.scope != .drafts {
+                ToolbarItem(placement:.primaryAction) {
+                    Menu {
+                        Picker("Filter",selection:$store.filter) {
+                            ForEach(ListFilter.allCases,id:\.self) { item in Text(item.title).tag(item) }
+                        }
+                    } label: {
+                        Label("Filter",systemImage:store.filter == .all ?
+                            "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                    }
+                }
+            }
+            ToolbarItem(placement:.primaryAction) {
+                Button { store.compose() } label: { Label("Compose",systemImage:"square.and.pencil") }
+                    .accessibilityIdentifier("compose")
+            }
+        }
+    }
+
+    private var messageList: some View {
+        @Bindable var store = store
+        let rows = store.messages
+        return List(selection:$store.selection) {
+            ForEach(store.data.accounts) { owner in
+                if let failure = store.failures[owner.id], store.currentAccount == nil || store.currentAccount?.id == owner.id {
+                    Button { Task { await store.refresh() } } label: {
+                        VStack(alignment:.leading,spacing:4) {
+                            Label(owner.title,systemImage:"arrow.clockwise").font(.subheadline.bold())
+                            Text(failure).foregroundStyle(.secondary).font(.caption)
+                        }
+                    }.listRowBackground(Color.mist)
+                }
+            }
+            if store.filter != .all {
+                Button { store.filter = .all } label: {
+                    Label(store.filter.title,systemImage:"xmark.circle.fill").font(.subheadline)
+                }
+            }
+            ForEach(rows) { item in
+                NavigationLink(value:item.id) {
+                    MessageRow(letter:item)
+                }
+                .accessibilityIdentifier("letter-"+item.id.remote)
+                .swipeActions(edge:.leading) { ReadButton(letter:item) }
+                .swipeActions(edge:.trailing,allowsFullSwipe:false) {
+                    MoveButton(letter:item,role:.trash)
+                    MoveButton(letter:item,role:.archive)
+                    StarButton(letter:item)
+                }
+                .contextMenu {
+                    ReadButton(letter:item)
+                    StarButton(letter:item)
+                    MoveMenu(letter:item)
+                }
+                .listRowInsets(EdgeInsets(top:13,leading:14,bottom:13,trailing:12))
+            }
+            if store.refreshing {
+                HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
+            } else if store.canLoadMore {
+                Button("Load older messages") { Task { await store.refresh(older:true) } }
+            } else if rows.isEmpty && store.failures.isEmpty {
+                ContentUnavailableView {
+                    Label(store.search.isEmpty && store.filter == .all ? String(localized:"No messages") :
+                          String(localized:"No matching messages"),systemImage:"tray")
+                } actions: { Button("Refresh") { Task { await store.refresh() } } }
+                    .listRowSeparator(.hidden)
+            }
+        }
+        .refreshable { await store.refresh() }
+    }
+
+    private var draftList: some View {
+        List {
+            ForEach(store.drafts) { value in
+                Button { store.draft = value } label: {
+                    VStack(alignment:.leading,spacing:5) {
+                        Text(verbatim:value.title).font(.headline)
+                        Text(verbatim:value.to.isEmpty ? value.body : value.to).lineLimit(2).foregroundStyle(.secondary)
+                        if let owner = store.account(value.account) { Text(verbatim:owner.title).font(.caption).foregroundStyle(Color.brand) }
+                    }.frame(maxWidth:.infinity,alignment:.leading).padding(.vertical,4)
+                }.tint(.primary).swipeActions(allowsFullSwipe:false) {
+                    Button("Discard",role:.destructive) { discard = value }
+                }
+            }
+        }
+        .overlay { if store.drafts.isEmpty { ContentUnavailableView("No saved drafts",systemImage:"doc") } }
+        .confirmationDialog("Discard draft?",isPresented:Binding(get:{discard != nil},set:{ if !$0 { discard = nil } }),
+                            titleVisibility:.visible, presenting:discard) { item in
+            Button("Discard",role:.destructive) {
+                do { try store.discard(item.id) } catch { store.alert = MailStore.describe(error) }
+            }
+        }
+    }
+}
+
+private struct MessageRow: View {
+    @Environment(MailStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var type
+    let letter: Letter
+    var body: some View {
+        let sent = store.folder(letter.id.location)?.role == .sent
+        let sender = (sent ? letter.to.first : nil) ?? letter.author
+        HStack(alignment:.top,spacing:11) {
+            if !type.isAccessibilitySize {
+                Avatar(title:sender)
+                    .overlay(alignment:.topTrailing) {
+                        if !letter.seen {
+                            Circle().fill(Color.brand).frame(width:11,height:11)
+                                .overlay(Circle().stroke(Color(uiColor:.systemBackground),lineWidth:1.5))
+                        }
+                    }
+            }
+            VStack(alignment:.leading,spacing:4) {
+                HStack {
+                    Text(verbatim:sender).font(.body.weight(letter.seen ? .medium : .bold)).foregroundStyle(.primary).lineLimit(1)
+                    Spacer(minLength:2)
+                    if letter.starred { Image(systemName:"star.fill").foregroundStyle(.orange).accessibilityLabel("Starred") }
+                    if letter.attached { Image(systemName:"paperclip").accessibilityLabel("Attachment") }
+                    if letter.date != .distantPast {
+                        Text(letter.date,format:Calendar.current.isDateInToday(letter.date) ?
+                            .dateTime.hour().minute() : .dateTime.day().month(.abbreviated))
+                    }
+                }.font(.caption).foregroundStyle(.secondary)
+                Text(verbatim:letter.title).font(.subheadline.weight(letter.seen ? .regular : .semibold)).lineLimit(2)
+                if !letter.snippet.isEmpty {
+                    Text(verbatim:letter.snippet).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                }
+                if store.scope == .all, let owner = store.account(letter.id.location.account) {
+                    Text(verbatim:owner.title).lineLimit(1).font(.caption2.weight(.medium)).foregroundStyle(Color.brand)
+                }
+            }
+        }
+        .accessibilityElement(children:.combine)
+        .accessibilityValue(letter.seen ? "" : String(localized:"Unread"))
+    }
+}

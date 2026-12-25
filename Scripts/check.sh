@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+python3 Scripts/check-strings.py
 Scripts/bootstrap.sh
 mkdir -p .build
 xcodebuild -version

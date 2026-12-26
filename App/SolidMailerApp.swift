@@ -3,11 +3,16 @@ import SwiftUI
 @main
 struct SolidMailerApp: App {
     @State private var store: MailStore
+    @Environment(\.locale) private var systemLocale
+    @AppStorage(AppLanguage.preferenceKey) private var language = AppLanguage.system
     @Environment(\.scenePhase) private var phase
 
     init() {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("--ui-tests") && arguments.contains("--reset-language") {
+            UserDefaults.standard.removeObject(forKey:AppLanguage.preferenceKey)
+        }
         if arguments.contains("--test-setup") {
             // UI tests must never reveal or overwrite a developer's real pending setup.
             if arguments.contains("--reset-test-setup") { try? Keychain.saveSetup(nil,key:"ui-test") }
@@ -38,6 +43,7 @@ struct SolidMailerApp: App {
                 }
             }
             .environment(store)
+            .environment(\.locale,language.locale ?? systemLocale)
             .background(KeyboardDismissal().frame(width:0,height:0))
             .sensoryFeedback(.success,trigger:store.data.accounts.count) { old, new in new > old }
             .tint(.brand)

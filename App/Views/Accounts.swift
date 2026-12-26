@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct AddAccount: View {
+    @Environment(\.locale) private var locale
     @Environment(MailStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var type
@@ -10,7 +11,7 @@ struct AddAccount: View {
     @State private var restored = false
     @State private var clearing = false
     @State private var busy = false
-    @State private var error: String?
+    @State private var error: MailIssue?
     var first = false
 
     var body: some View {
@@ -19,7 +20,7 @@ struct AddAccount: View {
                 if restored {
                     fields
                 } else if let error {
-                    Feedback(text:error)
+                    Feedback(issue:error)
                     Button("Try again") { restore() }
                     Button("Clear saved setup",role:.destructive) { clearing = true }
                 }
@@ -45,7 +46,7 @@ struct AddAccount: View {
             .frame(maxWidth:first ? 600 : .infinity)
             .frame(maxWidth:.infinity)
             .background(Color.mist)
-            .navigationTitle(first ? "" : String(localized:"Add account"))
+            .navigationTitle(first ? "" : locale.mailString("Add account"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if !first {
@@ -57,25 +58,28 @@ struct AddAccount: View {
     }
 
     @ViewBuilder private var fields: some View {
-        if first {
-            Section {
-                HStack(spacing:8) {
-                    VStack(alignment:.leading,spacing:8) {
-                        Wordmark()
-                        Text("Add your mailbox").font(.title2.bold()).fixedSize(horizontal:false,vertical:true)
-                    }
-                    Spacer(minLength:0)
-                    if !type.isAccessibilitySize {
-                        Image("flight").resizable().scaledToFit().frame(width:66).accessibilityHidden(true)
-                    }
-                }
-            }.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top:6,leading:0,bottom:3,trailing:0))
-        }
         Section {
             TextField("Email address",text:$setup.account.email,prompt:Text("Email address").foregroundStyle(Color.detail)).addressInput().textContentType(.username)
                 .accessibilityIdentifier("email")
             PasswordField("Password",text:$setup.secrets.password,id:"password").id(setup.account.id)
             TextField("Your name",text:$setup.account.name,prompt:Text("Your name").foregroundStyle(Color.detail)).textContentType(.name)
+        } header: {
+            if first {
+                VStack(alignment:.leading,spacing:6) {
+                    HStack {
+                        Wordmark()
+                        Spacer(minLength:0)
+                        if !type.isAccessibilitySize {
+                            Image("flight").resizable().scaledToFit().frame(width:54).accessibilityHidden(true)
+                        }
+                    }
+                    Text("Add your mailbox").font(.title2.bold())
+                        .fixedSize(horizontal:false,vertical:true)
+                }
+                .textCase(nil)
+                .foregroundStyle(.primary)
+                .padding(.vertical,8)
+            }
         } footer: {
             Text("Use an app password if your provider requires one.").foregroundStyle(Color.detail)
         }
@@ -112,13 +116,13 @@ struct AddAccount: View {
                 Text("The same login is used for both servers.").foregroundStyle(Color.detail)
             }
         }
-        if let error { Feedback(text:error) }
+        if let error { Feedback(issue:error) }
         Section {
             Button(action:connect) {
                 HStack {
                     Spacer()
                     if busy { ProgressView().tint(.white) }
-                    Text(busy ? String(localized:"Connecting…") : String(localized:"Add account")).fontWeight(.semibold)
+                    Text(busy ? locale.mailString("Connecting…") : locale.mailString("Add account")).fontWeight(.semibold)
                     Spacer()
                 }.frame(minHeight:32).foregroundStyle(.white)
             }.disabled(busy).listRowBackground(Color.pine).accessibilityIdentifier("connect")
@@ -132,8 +136,12 @@ struct AddAccount: View {
             }
         }
         if first {
-            NavigationLink("About solidMailer") { About() }
-                .listRowBackground(Color.clear).font(.footnote)
+            Section {
+                LanguageLink()
+                NavigationLink("About solidMailer") { About() }
+            }
+            .font(.subheadline)
+            .listRowBackground(Color.clear)
         }
     }
 
@@ -199,6 +207,7 @@ struct AddAccount: View {
 }
 
 private struct PasswordField: View {
+    @Environment(\.locale) private var locale
     private enum Entry { case masked, visible }
     @Environment(\.scenePhase) private var phase
     @FocusState private var focus: Entry?
@@ -238,7 +247,7 @@ private struct PasswordField: View {
                     .font(.body).frame(minWidth:44,minHeight:44).contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel(revealed ? String(localized:"Hide password") : String(localized:"Show password"))
+            .accessibilityLabel(revealed ? locale.mailString("Hide password") : locale.mailString("Show password"))
             .accessibilityIdentifier(id+"-visibility")
         }
         .listRowInsets(EdgeInsets(top:4,leading:16,bottom:4,trailing:8))
@@ -255,19 +264,20 @@ private extension View {
 }
 
 private struct EndpointFields: View {
+    @Environment(\.locale) private var locale
     @Binding var endpoint: Endpoint
     let kind: MailKind?
 
     var body: some View {
         if kind != .jmap {
-            Picker(kind == nil ? String(localized:"SMTP security") : String(localized:"Incoming security"),selection:$endpoint.startTLS) {
+            Picker(kind == nil ? locale.mailString("SMTP security") : locale.mailString("Incoming security"),selection:$endpoint.startTLS) {
                 Text(verbatim:"TLS").tag(false)
                 Text(verbatim:"STARTTLS").tag(true)
             }.onChange(of:endpoint.startTLS) {
                 endpoint.port = endpoint.startTLS ? kind?.upgradedPort ?? 587 : kind?.port ?? 465
             }
         }
-        LabeledContent(kind == nil ? String(localized:"SMTP port") : String(localized:"Incoming port")) {
+        LabeledContent(kind == nil ? locale.mailString("SMTP port") : locale.mailString("Incoming port")) {
             TextField("Port",value:$endpoint.port,format:.number.grouping(.never)).keyboardType(.numberPad)
                 .multilineTextAlignment(.trailing)
         }
@@ -297,13 +307,14 @@ struct Settings: View {
                     Button { adding = true } label: { Label("Add account",systemImage:"plus.circle") }
                 }
                 Section {
+                    LanguageLink()
                     NavigationLink("About solidMailer") { About() }
                 } footer: {
                     Text("Recent headers and saved drafts stay on this device. Remote images are blocked.").foregroundStyle(Color.detail)
                 }
             }
             .navigationTitle("Settings")
-            .toolbar { ToolbarItem(placement:.confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement:.confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("settings-done") } }
             .sheet(isPresented:$adding) { AddAccount() }
         }
     }
@@ -317,7 +328,7 @@ private struct EditAccount: View {
     @State private var outgoing = ""
     @State private var confirming = false
     @State private var busy = false
-    @State private var problem: String?
+    @State private var problem: MailIssue?
 
     init(original: Account) {
         // A private editing copy keeps cancelled edits out of the store.
@@ -344,7 +355,7 @@ private struct EditAccount: View {
                     if edit.kind == .imap { Toggle("Save a copy in Sent",isOn:$edit.saveSent) }
                 }
             } footer: { Text("Leave passwords empty to keep them unchanged.").foregroundStyle(Color.detail) }
-            if let problem { Feedback(text:problem) }
+            if let problem { Feedback(issue:problem) }
             Button("Remove account",role:.destructive) { confirming = true }
         }
         .disabled(busy)

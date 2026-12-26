@@ -3,6 +3,16 @@ import UniformTypeIdentifiers
 
 typealias Fields = [String: Any]
 
+// Resolve strings outside SwiftUI's literal initializers using the active app
+// language. Do this at display time so existing data survives a language change.
+extension Locale {
+    func mailString(_ resource: LocalizedStringResource) -> String {
+        var localized = resource
+        localized.locale = self
+        return String(localized:localized)
+    }
+}
+
 enum MailKind: String, Codable, CaseIterable, Identifiable {
     case jmap, imap, pop
     var id: Self { self }
@@ -20,30 +30,34 @@ enum MailKind: String, Codable, CaseIterable, Identifiable {
 enum MailIssue: Error, LocalizedError, Equatable {
     case address, server, password, login, certificate, network, response, changed, storage
     case size, attachment, unsupported, recipients, header, submission, refused, unknownSend, sentCopy
-    case bccConflict, alreadySending, draftUnavailable
-    var errorDescription: String? {
+    case bccConflict, alreadySending, draftUnavailable, draftCleanup, fileSave
+    var errorDescription: String? { message(in:.current) }
+
+    func message(in locale: Locale) -> String {
         switch self {
-        case .bccConflict: String(localized:"A Bcc address is also in To or Cc. Remove it from one field.")
-        case .draftUnavailable: String(localized:"A saved draft could not be opened.")
-        case .alreadySending: String(localized:"This message is already being sent.")
-        case .address: String(localized: "Enter a valid email address.")
-        case .server: String(localized: "Check the server names and ports.")
-        case .password: String(localized: "Enter your password or app password.")
-        case .login: String(localized: "Sign-in failed. Check your username and app password.")
-        case .certificate: String(localized: "The server could not establish a trusted TLS connection.")
-        case .network: String(localized: "Could not connect. Check the server and your connection.")
-        case .response: String(localized: "The server sent an unexpected response.")
-        case .changed: String(localized: "The mailbox changed. Refresh and try again.")
-        case .storage: String(localized: "Cannot access protected storage. Unlock your device and try again.")
-        case .size: String(localized: "This message exceeds the 25 MB download limit.")
-        case .attachment: String(localized: "Choose readable files totaling 15 MB or less.")
-        case .unsupported: String(localized: "This server does not support that action.")
-        case .recipients: String(localized: "Enter valid email addresses separated by commas.")
-        case .header: String(localized: "Check the sender and subject for invalid characters.")
-        case .submission: String(localized: "Check your sending identity and the Drafts and Sent folders.")
-        case .refused: String(localized: "The server declined this change.")
-        case .unknownSend: String(localized: "Delivery could not be confirmed. Check Sent before retrying.")
-        case .sentCopy: String(localized: "Message sent. The copy could not be saved in Sent.")
+        case .draftCleanup: locale.mailString("Sent. Remove the local draft manually.")
+        case .fileSave: locale.mailString("The file could not be saved.")
+        case .bccConflict: locale.mailString("A Bcc address is also in To or Cc. Remove it from one field.")
+        case .draftUnavailable: locale.mailString("A saved draft could not be opened.")
+        case .alreadySending: locale.mailString("This message is already being sent.")
+        case .address: locale.mailString("Enter a valid email address.")
+        case .server: locale.mailString("Check the server names and ports.")
+        case .password: locale.mailString("Enter your password or app password.")
+        case .login: locale.mailString("Sign-in failed. Check your username and app password.")
+        case .certificate: locale.mailString("The server could not establish a trusted TLS connection.")
+        case .network: locale.mailString("Could not connect. Check the server and your connection.")
+        case .response: locale.mailString("The server sent an unexpected response.")
+        case .changed: locale.mailString("The mailbox changed. Refresh and try again.")
+        case .storage: locale.mailString("Cannot access protected storage. Unlock your device and try again.")
+        case .size: locale.mailString("This message exceeds the 25 MB download limit.")
+        case .attachment: locale.mailString("Choose readable files totaling 15 MB or less.")
+        case .unsupported: locale.mailString("This server does not support that action.")
+        case .recipients: locale.mailString("Enter valid email addresses separated by commas.")
+        case .header: locale.mailString("Check the sender and subject for invalid characters.")
+        case .submission: locale.mailString("Check your sending identity and the Drafts and Sent folders.")
+        case .refused: locale.mailString("The server declined this change.")
+        case .unknownSend: locale.mailString("Delivery could not be confirmed. Check Sent before retrying.")
+        case .sentCopy: locale.mailString("Message sent. The copy could not be saved in Sent.")
         }
     }
 }
@@ -127,15 +141,15 @@ enum Address {
 
 enum Role: String, Codable, CaseIterable {
     case inbox, sent, drafts, archive, junk, trash, other
-    var title: String {
+    func title(in locale: Locale) -> String {
         switch self {
-        case .inbox: String(localized: "Inbox")
-        case .sent: String(localized: "Sent")
-        case .drafts: String(localized: "Drafts")
-        case .archive: String(localized: "Archive")
-        case .junk: String(localized: "Junk")
-        case .trash: String(localized: "Trash")
-        case .other: String(localized: "Folder")
+        case .inbox: locale.mailString("Inbox")
+        case .sent: locale.mailString("Sent")
+        case .drafts: locale.mailString("Drafts")
+        case .archive: locale.mailString("Archive")
+        case .junk: locale.mailString("Junk")
+        case .trash: locale.mailString("Trash")
+        case .other: locale.mailString("Folder")
         }
     }
     var icon: String {
@@ -156,7 +170,7 @@ struct Folder: Identifiable, Codable, Equatable {
     let name: String
     let role: Role
     var unread: Int?
-    var title: String { role == .other ? name : role.title }
+    func title(in locale: Locale) -> String { role == .other ? name : role.title(in:locale) }
 
     init(id: String, name: String = "", role: String = "", unread: Int? = nil) {
         self.id = id
@@ -193,8 +207,8 @@ struct Letter: Identifiable, Codable, Equatable {
     var starred = false
     var attached = false
     var size = 0
-    var title: String { subject.trimmed.isEmpty ? String(localized: "No subject") : subject }
-    var author: String { sender.isEmpty ? (address.isEmpty ? String(localized: "Unknown sender") : address) : sender }
+    func title(in locale: Locale) -> String { subject.trimmed.isEmpty ? locale.mailString("No subject") : subject }
+    func author(in locale: Locale) -> String { sender.isEmpty ? (address.isEmpty ? locale.mailString("Unknown sender") : address) : sender }
 }
 
 struct MailPage {
@@ -215,7 +229,9 @@ struct Attachment: Identifiable, Codable, Equatable {
         self.data = data
     }
     var fields: Fields { ["name":name, "type":type, "data":data] }
-    var sizeLabel: String { ByteCountFormatter.string(fromByteCount: Int64(data.count), countStyle: .file) }
+    func sizeLabel(in locale: Locale) -> String {
+        Int64(data.count).formatted(.byteCount(style:.file).locale(locale))
+    }
 }
 
 struct Content {
@@ -241,7 +257,6 @@ struct Draft: Identifiable, Codable, Equatable {
     var files = [Attachment]()
     var updated = Date()
     var empty: Bool { [to, cc, bcc, subject, body].allSatisfy(\.isEmpty) && files.isEmpty }
-    var title: String { subject.isEmpty ? String(localized: "No subject") : subject }
 
     mutating func updateSignature(from old: String, to new: String) {
         guard old != new else { return }

@@ -46,9 +46,10 @@ struct Avatar: View {
 }
 
 struct Feedback: View {
-    let text: String
+    @Environment(\.locale) private var locale
+    let issue: MailIssue
     var body: some View {
-        Label(text,systemImage:"exclamationmark.circle").font(.callout).foregroundStyle(Color.warning)
+        Label(issue.message(in:locale),systemImage:"exclamationmark.circle").font(.callout).foregroundStyle(Color.warning)
             .accessibilityIdentifier("feedback")
     }
 }

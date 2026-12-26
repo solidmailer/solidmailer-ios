@@ -2,32 +2,35 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ReadButton: View {
+    @Environment(\.locale) private var locale
     @Environment(MailStore.self) private var store
     let letter: Letter
     var body: some View {
         Button {
             Task { await store.change(letter,.seen(!letter.seen)) }
         } label: {
-            Label(letter.seen ? String(localized:"Mark unread") : String(localized:"Mark read"),
+            Label(letter.seen ? locale.mailString("Mark unread") : locale.mailString("Mark read"),
                   systemImage:letter.seen ? "envelope" : "envelope.open")
         }.tint(.blue).disabled(store.changing.contains(letter.id))
     }
 }
 
 struct StarButton: View {
+    @Environment(\.locale) private var locale
     @Environment(MailStore.self) private var store
     let letter: Letter
     var body: some View {
         Button {
             Task { await store.change(letter,.starred(!letter.starred)) }
         } label: {
-            Label(letter.starred ? String(localized:"Remove star") : String(localized:"Star"),
+            Label(letter.starred ? locale.mailString("Remove star") : locale.mailString("Star"),
                   systemImage:letter.starred ? "star.fill" : "star")
         }.tint(.orange).disabled(store.changing.contains(letter.id)).accessibilityIdentifier("star")
     }
 }
 
 struct MoveButton: View {
+    @Environment(\.locale) private var locale
     @Environment(MailStore.self) private var store
     let letter: Letter
     let role: Role
@@ -38,13 +41,14 @@ struct MoveButton: View {
             Button {
                 Task { await store.change(letter,.move(folder.id)) }
             } label: {
-                Label(role == .trash ? String(localized:"Move to Trash") : role.title, systemImage:role.icon)
+                Label(role == .trash ? locale.mailString("Move to Trash") : role.title(in:locale), systemImage:role.icon)
             }.tint(role == .trash ? .red : .brand).disabled(store.changing.contains(letter.id))
         }
     }
 }
 
 struct MoveMenu: View {
+    @Environment(\.locale) private var locale
     @Environment(MailStore.self) private var store
     let letter: Letter
     var body: some View {
@@ -53,7 +57,7 @@ struct MoveMenu: View {
             Menu {
                 ForEach(folders) { folder in
                     Button { Task { await store.change(letter,.move(folder.id)) } } label: {
-                        Label(folder.title,systemImage:folder.role.icon)
+                        Label(folder.title(in:locale),systemImage:folder.role.icon)
                     }
                 }
             } label: { Label("Move to folder",systemImage:"folder") }
@@ -73,7 +77,8 @@ struct FileDocumentData: FileDocument {
 enum ResponseKind { case reply, everyone, forward }
 
 extension Draft {
-    static func responding(_ kind: ResponseKind, letter: Letter, content: Content, account: Account, sent: Bool = false) -> Draft {
+    static func responding(_ kind: ResponseKind, letter: Letter, content: Content, account: Account,
+                           sent: Bool = false, locale: Locale = .current) -> Draft {
         var result = Draft(account:account.id)
         let forwarding = kind == .forward
         var recipients = Set<String>()
@@ -100,8 +105,9 @@ extension Draft {
         }
         let prefix = forwarding ? "Fwd: " : "Re: "
         result.subject = (letter.subject.lowercased().hasPrefix(prefix.lowercased()) ? "" : prefix) + letter.subject
-        let date = letter.date.formatted(date:.abbreviated,time:.shortened)
-        let line = String(localized:"\(letter.author) wrote on \(date)")
+        let date = letter.date.formatted(Date.FormatStyle(date:.abbreviated,time:.shortened,locale:locale))
+        let author = letter.author(in:locale)
+        let line = locale.mailString("\(author) wrote on \(date)")
         let quoted = content.text.components(separatedBy:.newlines).map { "> "+$0 }.joined(separator:"\n")
         let signature = account.signature.isEmpty ? "" : "\n\n"+account.signature
         result.body = signature+"\n\n"+line+"\n"+quoted
@@ -110,10 +116,11 @@ extension Draft {
 }
 
 struct Reader: View {
+    @Environment(\.locale) private var locale
     @Environment(MailStore.self) private var store
     let letter: Letter
     @State private var content: Content?
-    @State private var error: String?
+    @State private var error: MailIssue?
     @State private var file: Attachment?
     @State private var exporting = false
     @State private var retry = 0
@@ -122,7 +129,7 @@ struct Reader: View {
     var body: some View {
         ScrollView {
             VStack(alignment:.leading,spacing:16) {
-                Text(verbatim:letter.title).font(.title3.bold()).textSelection(.enabled)
+                Text(verbatim:letter.title(in:locale)).font(.title3.bold()).textSelection(.enabled)
                     .accessibilityIdentifier("message-subject")
                 header
                 Divider()
@@ -139,7 +146,7 @@ struct Reader: View {
                                 Image(systemName:"doc").font(.title2)
                                 VStack(alignment:.leading) {
                                     Text(verbatim:part.name).fontWeight(.medium).lineLimit(2)
-                                    Text(part.sizeLabel).font(.caption).foregroundStyle(Color.detail)
+                                    Text(part.sizeLabel(in:locale)).font(.caption).foregroundStyle(Color.detail)
                                 }
                                 Spacer()
                                 Image(systemName:"square.and.arrow.down")
@@ -151,7 +158,7 @@ struct Reader: View {
                         VStack(alignment:.leading,spacing:12) { responseButtons(content) }
                     }.buttonStyle(.bordered)
                 } else if let error {
-                    Feedback(text:error)
+                    Feedback(issue:error)
                     Button("Try again") { retry += 1 }
                 } else { ProgressView().frame(maxWidth:.infinity) }
             }
@@ -181,7 +188,7 @@ struct Reader: View {
         }
         .fileExporter(isPresented:$exporting,document:file.map { FileDocumentData($0.data) },
                       contentType:.data,defaultFilename:file?.name) { result in
-            if case .failure = result { store.alert = String(localized:"The file could not be saved.") }
+            if case .failure = result { store.alert = .fileSave }
             file = nil
         }
     }
@@ -190,15 +197,15 @@ struct Reader: View {
         VStack(alignment:.leading,spacing:10) {
             Button { details.toggle() } label: {
                 HStack {
-                    Avatar(title:letter.author)
+                    Avatar(title:letter.author(in:locale))
                     VStack(alignment:.leading,spacing:3) {
-                        Text(verbatim:letter.author).font(.headline).foregroundStyle(.primary)
-                        if !letter.address.isEmpty && letter.address != letter.author {
+                        Text(verbatim:letter.author(in:locale)).font(.headline).foregroundStyle(.primary)
+                        if !letter.address.isEmpty && letter.address != letter.author(in:locale) {
                             Text(verbatim:letter.address).font(.subheadline).foregroundStyle(Color.detail)
                                 .fixedSize(horizontal:false,vertical:true)
                         }
                         if letter.date != .distantPast {
-                            Text(letter.date.formatted(date:.abbreviated,time:.shortened)).font(.caption).foregroundStyle(Color.detail)
+                            Text(letter.date.formatted(Date.FormatStyle(date:.abbreviated,time:.shortened,locale:locale))).font(.caption).foregroundStyle(Color.detail)
                         }
                     }
                     Spacer()
@@ -218,13 +225,13 @@ struct Reader: View {
     @ViewBuilder private func responseButtons(_ content: Content) -> some View {
         if let account = store.account(letter.id.location.account) {
             let sent = store.folder(letter.id.location)?.role == .sent
-            Button { store.draft = .responding(.reply,letter:letter,content:content,account:account,sent:sent) } label: {
+            Button { store.draft = .responding(.reply,letter:letter,content:content,account:account,sent:sent,locale:locale) } label: {
                 Label("Reply",systemImage:"arrowshape.turn.up.left")
             }.accessibilityIdentifier("reply")
-            Button { store.draft = .responding(.everyone,letter:letter,content:content,account:account,sent:sent) } label: {
+            Button { store.draft = .responding(.everyone,letter:letter,content:content,account:account,sent:sent,locale:locale) } label: {
                 Label("Reply all",systemImage:"arrowshape.turn.up.left.2")
             }
-            Button { store.draft = .responding(.forward,letter:letter,content:content,account:account,sent:sent) } label: {
+            Button { store.draft = .responding(.forward,letter:letter,content:content,account:account,sent:sent,locale:locale) } label: {
                 Label("Forward",systemImage:"arrowshape.turn.up.right")
             }
         }

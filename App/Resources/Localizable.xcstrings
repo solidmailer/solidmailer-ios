@@ -801,6 +801,22 @@
         }
       }
     },
+    "Language": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprache"
+          }
+        }
+      }
+    },
     "Leave passwords empty to keep them unchanged.": {
       "localizations": {
         "en": {
@@ -877,6 +893,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mail ist gesperrt"
+          }
+        }
+      }
+    },
+    "Mailbox updated": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mailbox updated"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Postfach aktualisiert"
           }
         }
       }
@@ -1489,6 +1521,22 @@
         }
       }
     },
+    "Search languages": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search languages"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprachen suchen"
+          }
+        }
+      }
+    },
     "Search loaded mail": {
       "localizations": {
         "en": {
@@ -1789,6 +1837,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Postfach wechseln"
+          }
+        }
+      }
+    },
+    "System default": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System default"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Systemeinstellung"
           }
         }
       }

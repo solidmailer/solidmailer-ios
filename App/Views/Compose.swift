@@ -2,6 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct Compose: View {
+    @Environment(\.locale) private var locale
     @Environment(MailStore.self) private var store
     @Environment(\.scenePhase) private var phase
     @State private var draft: Draft
@@ -12,7 +13,7 @@ struct Compose: View {
     @State private var noSubject = false
     @State private var sending = false
     @State private var importingFiles = false
-    @State private var problem: String?
+    @State private var problem: MailIssue?
     @State private var dirty = false
     @FocusState private var focus: Field?
     private enum Field { case to, subject, body }
@@ -60,7 +61,7 @@ struct Compose: View {
                             Image(systemName:"paperclip")
                             Text(verbatim:file.name).lineLimit(1)
                             Spacer()
-                            Text(file.sizeLabel).foregroundStyle(Color.detail)
+                            Text(file.sizeLabel(in:locale)).foregroundStyle(Color.detail)
                             Button {
                                 draft.files.removeAll { $0.id == file.id }
                             } label: { Label("Remove attachment",systemImage:"xmark.circle.fill").labelStyle(.iconOnly) }
@@ -116,10 +117,10 @@ struct Compose: View {
             .alert("Send again?",isPresented:$retry) {
                 Button("Send again",role:.destructive) { send(confirmedRetry:true) }
                 Button("Cancel",role:.cancel) {}
-            } message: { Text(MailIssue.unknownSend.localizedDescription) }
+            } message: { Text(MailIssue.unknownSend.message(in:locale)) }
             .alert("Mail",isPresented:Binding(get:{ problem != nil },set:{ if !$0 { problem = nil } })) {
                 Button("OK") { problem = nil }
-            } message: { Text(problem ?? "") }
+            } message: { Text(problem?.message(in:locale) ?? "") }
             .fileImporter(isPresented:$importing,allowedContentTypes:[.data],allowsMultipleSelection:true) { result in
                 guard case .success(let urls) = result else { return }
                 importingFiles = true
@@ -129,7 +130,7 @@ struct Compose: View {
                     do {
                         let files = try await Self.load(urls,remaining:remaining)
                         draft.files.append(contentsOf:files)
-                    } catch { problem = MailIssue.attachment.localizedDescription }
+                    } catch { problem = .attachment }
                 }
             }
             .onAppear { focus = draft.to.isEmpty ? .to : .body }

@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct MailWindow: View {
+    @Environment(\.locale) private var locale
     @Environment(MailStore.self) private var store
     @Environment(\.scenePhase) private var phase
     // A wide window can contain a compact column. Measure above NavigationSplitView.
@@ -8,7 +9,6 @@ struct MailWindow: View {
     @State private var column = NavigationSplitViewColumn.content
     @State private var settings = false
     @State private var adding = false
-    @State private var refreshed = Date.distantPast
 
     var body: some View {
         @Bindable var store = store
@@ -37,28 +37,28 @@ struct MailWindow: View {
         .sheet(isPresented:$settings) { Settings() }
         .sheet(isPresented:$adding) { AddAccount() }
         .sheet(item:$store.draft) { draft in Compose(initial:draft) }
-        .task(id:store.scope) { await store.refresh(); refreshed = Date() }
+        .task(id:store.scope) { await store.refresh() }
         .task(id:phase) {
             guard phase == .active else { return }
             while !Task.isCancelled {
                 do { try await Task.sleep(for:.seconds(60)) } catch { return }
                 if !store.refreshing && store.selection == nil && store.draft == nil && store.extended.isDisjoint(with:store.locations)
-                    && Date().timeIntervalSince(refreshed) > 55 {
+                    && Date().timeIntervalSince(store.lastRefresh) > 55 {
                     await store.refresh()
-                    refreshed = Date()
                 }
             }
         }
         .alert("Mail",isPresented:Binding(get:{ store.alert != nil },set:{ if !$0 { store.alert = nil } })) {
             Button("OK") { store.alert = nil }
-        } message: { Text(store.alert ?? "") }
+        } message: { Text(store.alert?.message(in:locale) ?? "") }
         .overlay(alignment:.bottom) {
             if let notice = store.notice {
-                Text(notice).font(.subheadline.weight(.medium)).padding()
+                Text(notice.message(in:locale)).font(.subheadline.weight(.medium)).padding()
                     .background(.regularMaterial,in:RoundedRectangle(cornerRadius:16))
-                    .padding().accessibilityIdentifier("notice")
+                    .padding().allowsHitTesting(false)
+                    .accessibilityIdentifier("notice")
                     .task(id:notice) {
-                        try? await Task.sleep(for:.seconds(4))
+                        try? await Task.sleep(for:.seconds(notice == .sent ? 4 : 2))
                         if !Task.isCancelled { store.notice = nil }
                     }
             }
@@ -67,6 +67,7 @@ struct MailWindow: View {
 }
 
 private struct Sidebar: View {
+    @Environment(\.locale) private var locale
     @Environment(MailStore.self) private var store
     @Binding var settings: Bool
     @Binding var adding: Bool
@@ -84,7 +85,7 @@ private struct Sidebar: View {
                 Section {
                     ForEach(ordered(account)) { folder in
                         NavigationLink(value:Scope.folder(Location(account:account.id,folder:folder.id))) {
-                            Label(folder.title,systemImage:folder.role.icon).badge(folder.unread ?? 0)
+                            Label(folder.title(in:locale),systemImage:folder.role.icon).badge(folder.unread ?? 0)
                         }
                     }
                 } header: {
@@ -105,12 +106,13 @@ private struct Sidebar: View {
         store.folders(account.id).sorted {
             let a = Role.allCases.firstIndex(of:$0.role) ?? 0
             let b = Role.allCases.firstIndex(of:$1.role) ?? 0
-            return a == b ? $0.title.localizedStandardCompare($1.title) == .orderedAscending : a < b
+            return a == b ? $0.title(in:locale).localizedStandardCompare($1.title(in:locale)) == .orderedAscending : a < b
         }
     }
 }
 
 private struct InboxView: View {
+    @Environment(\.locale) private var locale
     @Environment(MailStore.self) private var store
     let wide: Bool
     @Binding var settings: Bool
@@ -127,47 +129,20 @@ private struct InboxView: View {
             }
         }
         .listStyle(.plain)
-        .navigationTitle(store.title)
+        .navigationTitle(store.title(in:locale))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement:.principal) {
-                Menu {
-                    Button { store.scope = .all } label: { Label("All inboxes",systemImage:"tray.2") }
-                        .accessibilityIdentifier("all-inboxes")
-                    ForEach(store.data.accounts) { owner in
-                        Button {
-                            if let box = store.inbox(owner.id) { store.scope = .folder(box) }
-                        } label: {
-                            Label(owner.title,systemImage:store.currentAccount?.id == owner.id ? "checkmark" : "tray")
-                        }.disabled(store.inbox(owner.id) == nil).accessibilityIdentifier("switch-"+owner.email)
-                    }
-                    Divider()
-                    Button { store.scope = .drafts } label: { Label("Local drafts",systemImage:"doc") }
-                        .accessibilityIdentifier("drafts")
-                    Button { adding = true } label: { Label("Add account",systemImage:"plus") }
-                    Button { settings = true } label: { Label("Settings",systemImage:"gearshape") }
-                } label: {
-                    VStack(spacing:0) {
-                        HStack(spacing:4) {
-                            Text(store.title).font(.headline).foregroundStyle(.primary)
-                            Image(systemName:"chevron.down").font(.caption2.bold())
-                        }
-                        if let owner = store.currentAccount {
-                            Text(verbatim:owner.title).font(.caption2).foregroundStyle(Color.detail)
-                        }
-                    }.lineLimit(1)
-                }.accessibilityLabel("Switch mailbox").accessibilityIdentifier("account-menu")
-            }
+            ToolbarItem(placement:.principal) { mailboxMenu }
             if store.scope != .drafts {
                 ToolbarItem(placement:.primaryAction) {
-                    Menu {
-                        Picker("Filter",selection:$store.filter) {
-                            ForEach(ListFilter.allCases,id:\.self) { item in Text(item.title).tag(item) }
-                        }
-                    } label: {
-                        Label("Filter",systemImage:store.filter == .all ?
-                            "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                    Button(action:reload) {
+                        Label("Refresh",systemImage:"arrow.clockwise")
+                            .opacity(store.refreshing ? 0 : 1)
+                            .overlay { if store.refreshing { ProgressView().controlSize(.small) } }
                     }
+                    .keyboardShortcut("r",modifiers:.command)
+                    .disabled(store.refreshing)
+                    .accessibilityIdentifier("refresh-mail")
                 }
             }
             ToolbarItem(placement:.primaryAction) {
@@ -175,6 +150,57 @@ private struct InboxView: View {
                     .accessibilityIdentifier("compose")
             }
         }
+    }
+
+    private func reload() {
+        Task { await store.refresh(manual:true) }
+    }
+
+    private var mailboxMenu: some View {
+        @Bindable var store = store
+        let owner = store.currentAccount ?? (store.data.accounts.count == 1 ? store.data.accounts.first : nil)
+        let sent = owner.flatMap { store.location($0.id,role:.sent) }
+        return Menu {
+            Button { store.scope = .all } label: { Label("All inboxes",systemImage:"tray.2") }
+                .accessibilityIdentifier("all-inboxes")
+            ForEach(store.data.accounts) { owner in
+                Button {
+                    if let box = store.inbox(owner.id) { store.scope = .folder(box) }
+                } label: {
+                    Label(owner.title,systemImage:store.inbox(owner.id).map { store.scope == .folder($0) } == true ? "checkmark" : "tray")
+                }.disabled(store.inbox(owner.id) == nil).accessibilityIdentifier("switch-"+owner.email)
+            }
+            if let sent {
+                Button { store.scope = .folder(sent) } label: {
+                    Label("Sent",systemImage:store.scope == .folder(sent) ? "checkmark" : Role.sent.icon)
+                }.accessibilityIdentifier("open-sent")
+            }
+            Divider()
+            if store.scope != .drafts {
+                Menu("Filter",systemImage:"line.3.horizontal.decrease.circle") {
+                    Picker("Filter",selection:$store.filter) {
+                        ForEach(ListFilter.allCases,id:\.self) { item in
+                            Text(item.title(in:locale)).tag(item)
+                        }
+                    }
+                }
+            }
+            Button { store.scope = .drafts } label: { Label("Local drafts",systemImage:"doc") }
+                .accessibilityIdentifier("drafts")
+            Button { adding = true } label: { Label("Add account",systemImage:"plus") }
+            Button { settings = true } label: { Label("Settings",systemImage:"gearshape") }
+                .accessibilityIdentifier("open-settings")
+        } label: {
+            VStack(spacing:0) {
+                HStack(spacing:4) {
+                    Text(store.title(in:locale)).font(.headline).foregroundStyle(.primary)
+                    Image(systemName:"chevron.down").font(.caption2.bold())
+                }
+                if let owner = store.currentAccount {
+                    Text(verbatim:owner.title).font(.caption2).foregroundStyle(Color.detail)
+                }
+            }.lineLimit(1)
+        }.accessibilityLabel("Switch mailbox").accessibilityIdentifier("account-menu")
     }
 
     private var messageList: some View {
@@ -187,17 +213,17 @@ private struct InboxView: View {
         return List(selection:selection) {
             ForEach(visibleFailures) { owner in
                 if let failure = store.failures[owner.id] {
-                    Button { Task { await store.refresh() } } label: {
+                    Button(action:reload) {
                         VStack(alignment:.leading,spacing:4) {
                             Label(owner.title,systemImage:"arrow.clockwise").font(.subheadline.bold())
-                            Text(failure).foregroundStyle(Color.detail).font(.caption)
+                            Text(failure.message(in:locale)).foregroundStyle(Color.detail).font(.caption)
                         }
                     }.listRowBackground(Color.mist)
                 }
             }
             if store.filter != .all {
                 Button { store.filter = .all } label: {
-                    Label(store.filter.title,systemImage:"xmark.circle.fill").font(.subheadline)
+                    Label(store.filter.title(in:locale),systemImage:"xmark.circle.fill").font(.subheadline)
                 }
             }
             ForEach(rows) { item in
@@ -221,13 +247,14 @@ private struct InboxView: View {
                 Button("Load older messages") { Task { await store.refresh(older:true) } }
             } else if rows.isEmpty && visibleFailures.isEmpty {
                 ContentUnavailableView {
-                    Label(store.search.isEmpty && store.filter == .all ? String(localized:"No messages") :
-                          String(localized:"No matching messages"),systemImage:"tray")
-                } actions: { Button("Refresh") { Task { await store.refresh() } } }
+                    Label(store.search.isEmpty && store.filter == .all ? locale.mailString("No messages") :
+                          locale.mailString("No matching messages"),systemImage:"tray")
+                } actions: { Button("Refresh",action:reload) }
                     .listRowSeparator(.hidden)
             }
         }
-        .refreshable { await store.refresh() }
+        .scrollBounceBehavior(.always,axes:.vertical)
+        .refreshable { await store.refresh(manual:true) }
     }
 
     @ViewBuilder private func row(_ item: Letter) -> some View {
@@ -256,7 +283,7 @@ private struct InboxView: View {
             ForEach(store.drafts) { value in
                 Button { store.openDraft(value) } label: {
                     VStack(alignment:.leading,spacing:5) {
-                        Text(verbatim:value.title).font(.headline)
+                        Text(verbatim:value.title(in:locale)).font(.headline)
                         Text(verbatim:value.excerpt).lineLimit(2).foregroundStyle(Color.detail)
                         if let owner = store.account(value.account) { Text(verbatim:owner.title).font(.caption).foregroundStyle(Color.brand) }
                     }.frame(maxWidth:.infinity,alignment:.leading).padding(.vertical,4)
@@ -276,12 +303,13 @@ private struct InboxView: View {
 }
 
 private struct MessageRow: View {
+    @Environment(\.locale) private var locale
     @Environment(MailStore.self) private var store
     @Environment(\.dynamicTypeSize) private var type
     let letter: Letter
     var body: some View {
         let sent = store.folder(letter.id.location)?.role == .sent
-        let sender = (sent ? letter.to.first : nil) ?? letter.author
+        let sender = (sent ? letter.to.first : nil) ?? letter.author(in:locale)
         HStack(alignment:.top,spacing:11) {
             if !type.isAccessibilitySize {
                 Avatar(title:sender)
@@ -308,7 +336,7 @@ private struct MessageRow: View {
                             .dateTime.hour().minute() : .dateTime.day().month(.abbreviated)).foregroundStyle(Color.detail).lineLimit(1).layoutPriority(1)
                     }
                 }.font(.caption)
-                Text(verbatim:letter.title).font(.subheadline.weight(letter.seen ? .regular : .semibold)).lineLimit(type.isAccessibilitySize ? 3 : 2)
+                Text(verbatim:letter.title(in:locale)).font(.subheadline.weight(letter.seen ? .regular : .semibold)).lineLimit(type.isAccessibilitySize ? 3 : 2)
                 if !letter.snippet.isEmpty {
                     Text(verbatim:letter.snippet).font(.subheadline).foregroundStyle(Color.detail).lineLimit(type.isAccessibilitySize ? 2 : 1)
                 }
@@ -318,7 +346,7 @@ private struct MessageRow: View {
             }
         }
         .accessibilityElement(children:.combine)
-        .accessibilityValue(letter.seen || type.isAccessibilitySize ? "" : String(localized:"Unread"))
+        .accessibilityValue(letter.seen || type.isAccessibilitySize ? "" : locale.mailString("Unread"))
     }
 }
 

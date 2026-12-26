@@ -5,13 +5,23 @@ enum Scope: Hashable {
     case all, folder(Location), drafts
 }
 
+enum MailNotice: Equatable {
+    case sent, refreshed
+    func message(in locale: Locale) -> String {
+        switch self {
+        case .sent: locale.mailString("Message sent")
+        case .refreshed: locale.mailString("Mailbox updated")
+        }
+    }
+}
+
 enum ListFilter: String, CaseIterable {
     case all, unread, starred
-    var title: String {
+    func title(in locale: Locale) -> String {
         switch self {
-        case .all: String(localized:"All mail")
-        case .unread: String(localized:"Unread")
-        case .starred: String(localized:"Starred")
+        case .all: locale.mailString("All mail")
+        case .unread: locale.mailString("Unread")
+        case .starred: locale.mailString("Starred")
         }
     }
 }
@@ -24,6 +34,7 @@ final class MailStore {
     @ObservationIgnored private var sending = Set<UUID>()
     private(set) var changing = Set<MessageID>()
     private(set) var refreshing = false
+    private(set) var lastRefresh = Date.distantPast
     private(set) var extended = Set<Location>()
     private(set) var more = [Location:Int]()
     private(set) var storageUnavailable = false
@@ -35,16 +46,18 @@ final class MailStore {
                 filter = .all
                 loadID = UUID()
                 refreshing = false
+                lastRefresh = .distantPast
+                if notice == .refreshed { notice = nil }
             }
         }
     }
     var selection: MessageID?
     var filter = ListFilter.all
     var search = ""
-    var alert: String?
-    var notice: String?
+    var alert: MailIssue?
+    var notice: MailNotice?
     var draft: Draft?
-    var failures = [UUID:String]()
+    var failures = [UUID:MailIssue]()
     @ObservationIgnored private var loadID = UUID()
     @ObservationIgnored private var revision = [Location:Int]()
     @ObservationIgnored private let vault: Vault
@@ -66,7 +79,7 @@ final class MailStore {
     func restore() {
         do {
             (data,drafts) = try vault.load()
-            if drafts.count != data.drafts.count { alert = MailIssue.draftUnavailable.localizedDescription }
+            if drafts.count != data.drafts.count { alert = .draftUnavailable }
             data.pendingDelivery = data.pendingDelivery?.intersection(drafts.map(\.id))
             storageUnavailable = false
         } catch { storageUnavailable = true }
@@ -85,8 +98,9 @@ final class MailStore {
 
     func account(_ id: UUID) -> Account? { data.accounts.first { $0.id == id } }
     func folders(_ owner: UUID) -> [Folder] { data.folders[owner] ?? [] }
-    func inbox(_ owner: UUID) -> Location? {
-        guard let folder = folders(owner).first(where:{ $0.role == .inbox }) else { return nil }
+    func inbox(_ owner: UUID) -> Location? { location(owner,role:.inbox) }
+    func location(_ owner: UUID, role: Role) -> Location? {
+        guard let folder = folders(owner).first(where:{ $0.role == role }) else { return nil }
         return Location(account:owner, folder:folder.id)
     }
     func folder(_ location: Location) -> Folder? {
@@ -96,11 +110,11 @@ final class MailStore {
         if case .folder(let box) = scope { return account(box.account) }
         return nil
     }
-    var title: String {
+    func title(in locale: Locale) -> String {
         switch scope {
-        case .folder(let box): return folder(box)?.title ?? box.folder
-        case .drafts: return String(localized:"Local drafts")
-        default: return String(localized:"All inboxes")
+        case .folder(let box): return folder(box)?.title(in:locale) ?? box.folder
+        case .drafts: return locale.mailString("Local drafts")
+        default: return locale.mailString("All inboxes")
         }
     }
     var locations: [Location] {
@@ -117,7 +131,7 @@ final class MailStore {
             if filter == .unread && letter.seen { return false }
             if filter == .starred && !letter.starred { return false }
             if term.isEmpty { return true }
-            return [letter.subject,letter.author,letter.address,letter.snippet,letter.to.joined(separator:" ")]
+            return [letter.subject,letter.sender,letter.address,letter.snippet,letter.to.joined(separator:" ")]
                 .contains { $0.localizedCaseInsensitiveContains(term) }
         }.sorted { $0.date > $1.date }
     }
@@ -174,7 +188,7 @@ final class MailStore {
         // temporary setup before an inbox refresh can block or be cancelled.
         do {
             if try Keychain.setup(setupKey)?.account.id == a.id { try Keychain.saveSetup(nil,key:setupKey) }
-        } catch { alert = MailIssue.storage.localizedDescription }
+        } catch { alert = .storage }
         scope = .all
         await refresh()
     }
@@ -247,8 +261,9 @@ final class MailStore {
         }
     }
 
-    func refresh(older: Bool = false) async {
-        if scope == .drafts { return }
+    func refresh(older: Bool = false, manual: Bool = false) async {
+        guard scope != .drafts, !Task.isCancelled, !manual || !refreshing else { return }
+        if notice == .refreshed { notice = nil }
         let generation = UUID()
         loadID = generation
         refreshing = true
@@ -268,9 +283,14 @@ final class MailStore {
                 }
             }
         }
-        if generation == loadID {
-            do { try persist() } catch { alert = Self.describe(error) }
-        }
+        guard generation == loadID, !Task.isCancelled else { return }
+        if !older { lastRefresh = Date() }
+        do {
+            try persist()
+            if manual && notice == nil && !owners.isEmpty && owners.allSatisfy({ failures[$0.id] == nil }) {
+                notice = .refreshed
+            }
+        } catch { alert = Self.describe(error) }
     }
 
     private func refresh(_ a: Account, older: Bool, generation: UUID) async {
@@ -391,7 +411,7 @@ final class MailStore {
             guard account(value.account) != nil, preview.account == value.account,
                   drafts.contains(where:{ $0.id == preview.id }) else { throw MailIssue.draftUnavailable }
             draft = value
-        } catch { alert = (error as? MailIssue ?? .draftUnavailable).localizedDescription }
+        } catch { alert = error as? MailIssue ?? .draftUnavailable }
     }
 
     func save(_ value: Draft) throws {
@@ -434,9 +454,9 @@ final class MailStore {
         sending.insert(value.id)
         do {
             try await client.send(delivery,folders:folders(a.id))
-            notice = String(localized:"Message sent")
+            notice = .sent
         } catch MailIssue.sentCopy {
-            alert = MailIssue.sentCopy.localizedDescription
+            alert = .sentCopy
         } catch {
             sending.remove(value.id)
             if !pending, let issue = error as? MailIssue, issue != .unknownSend {
@@ -446,11 +466,11 @@ final class MailStore {
             throw error
         }
         sending.remove(value.id)
-        do { try discard(value.id) } catch { alert = String(localized:"Sent. Remove the local draft manually.") }
+        do { try discard(value.id) } catch { alert = .draftCleanup }
         if draft?.id == value.id { draft = nil }
     }
 
-    static func describe(_ error: Error) -> String {
-        (error as? MailIssue)?.localizedDescription ?? MailIssue.network.localizedDescription
+    static func describe(_ error: Error) -> MailIssue {
+        error as? MailIssue ?? .network
     }
 }

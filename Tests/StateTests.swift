@@ -28,7 +28,7 @@ final class StateTests: XCTestCase {
         XCTAssertTrue(store.drafts.isEmpty)
         store.scope = .folder(Location(account:other.id,folder:"sent"))
         await store.refresh()
-        XCTAssertEqual(store.messages.first?.title,draft.subject)
+        XCTAssertEqual(store.messages.first?.subject,draft.subject)
         try store.remove(other.id)
         XCTAssertEqual(store.data.accounts.count,1)
         XCTAssertTrue(store.data.pages.keys.allSatisfy { $0.account != other.id })
@@ -156,7 +156,7 @@ extension StateTests {
         let attempts = await client.submissions
         XCTAssertEqual(attempts,1)
         try await store.send(draft,confirmedRetry:true)
-        XCTAssertEqual(store.alert,MailIssue.sentCopy.localizedDescription)
+        XCTAssertEqual(store.alert,.sentCopy)
         XCTAssertFalse(store.needsDeliveryCheck(draft.id))
         XCTAssertTrue(store.drafts.isEmpty)
     }
@@ -181,7 +181,7 @@ extension StateTests {
         XCTAssertTrue(restored.needsDeliveryCheck(first.id))
         XCTAssertEqual(restored.drafts.count,2)
         restored.openDraft(try XCTUnwrap(restored.drafts.first))
-        XCTAssertEqual(restored.alert,MailIssue.draftUnavailable.localizedDescription)
+        XCTAssertEqual(restored.alert,.draftUnavailable)
         XCTAssertNil(restored.draft)
         let preview = try XCTUnwrap(restored.drafts.last)
         XCTAssertEqual(preview.excerpt.count,180)
@@ -189,5 +189,82 @@ extension StateTests {
         XCTAssertEqual(restored.draft?.files,first.files)
         try restored.discard(first.id)
         XCTAssertFalse(MailStore(vault:vault).needsDeliveryCheck(first.id))
+    }
+}
+
+extension StateTests {
+    @MainActor func testManualRefreshLoadsSelectedInboxAndSent() async throws {
+        let client = SampleMail()
+        let accounts = SampleMail.accounts
+        let store = MailStore(fixture:client,accounts:accounts)
+        await store.refresh()
+        let owner = accounts[1]
+        let inbox = try XCTUnwrap(store.inbox(owner.id))
+        let sent = try XCTUnwrap(store.location(owner.id,role:.sent))
+        let other = try XCTUnwrap(store.inbox(accounts[0].id))
+        let otherMessages = store.data.pages[other]
+        store.scope = .folder(sent)
+        await store.refresh()
+        XCTAssertTrue(store.messages.isEmpty)
+        let draft = Draft(account:owner.id,to:"sam@example.test",subject:"Sent from another device")
+        try await client.send(draft.delivery(from:owner),folders:store.folders(owner.id))
+        XCTAssertTrue(store.messages.isEmpty)
+        await store.refresh(manual:true)
+        XCTAssertEqual(store.notice,.refreshed)
+        let item = try XCTUnwrap(store.messages.first)
+        XCTAssertEqual(item.subject,draft.subject)
+        XCTAssertEqual(item.id.location,sent)
+
+        store.scope = .folder(inbox)
+        store.search = "another device"
+        XCTAssertTrue(store.messages.isEmpty)
+        try await client.change(item,.move(inbox.folder))
+        await store.refresh(manual:true)
+        XCTAssertEqual(store.messages.map(\.subject),[draft.subject])
+        XCTAssertEqual(store.search,"another device")
+        XCTAssertEqual(store.data.pages[other],otherMessages)
+        XCTAssertGreaterThan(store.lastRefresh,.distantPast)
+        store.compose()
+        XCTAssertEqual(store.draft?.account,owner.id)
+
+        store.scope = .drafts
+        await store.refresh(manual:true)
+        XCTAssertNil(store.notice)
+        XCTAssertEqual(store.lastRefresh,.distantPast)
+    }
+
+    @MainActor func testManualRefreshDoesNotReportSuccessOnFailure() async throws {
+        let owners = SampleMail.accounts
+        let store = MailStore(fixture:PartialFailure(offline:owners[0].id),accounts:owners)
+        await store.refresh(manual:true)
+        XCTAssertNil(store.notice)
+        XCTAssertEqual(store.failures[owners[0].id],.network)
+        store.scope = .folder(try XCTUnwrap(store.inbox(owners[1].id)))
+        await store.refresh(manual:true)
+        XCTAssertEqual(store.notice,.refreshed)
+    }
+
+    func testLanguageSearchAndDeferredLocalization() {
+        let de = Locale(identifier:"de")
+        let en = Locale(identifier:"en")
+        XCTAssertNil(AppLanguage.system.locale)
+        XCTAssertTrue(AppLanguage.german.matches(" deutsch ",in:en))
+        XCTAssertTrue(AppLanguage.german.matches("GERMAN",in:de))
+        XCTAssertTrue(AppLanguage.english.matches("Englisch",in:de))
+        XCTAssertTrue(AppLanguage.english.matches("🇺🇸",in:de))
+        XCTAssertFalse(AppLanguage.english.matches("Deutsch",in:de))
+        let inbox = Folder(id:"inbox")
+        XCTAssertEqual(inbox.title(in:de),"Posteingang")
+        XCTAssertEqual(inbox.title(in:en),"Inbox")
+        XCTAssertEqual(Folder(id:"custom",name:"Team").title(in:de),"Team")
+        XCTAssertEqual(MailIssue.address.message(in:de),"Gib eine gültige E-Mail-Adresse ein.")
+        XCTAssertEqual(MailNotice.refreshed.message(in:de),"Postfach aktualisiert")
+        let owner = Account(email:"owner@example.test")
+        let message = Letter(id:MessageID(location:Location(account:owner.id,folder:"inbox"),remote:"test"),
+                             sender:"Sam",address:"sam@example.test")
+        XCTAssertEqual(message.title(in:de),"Kein Betreff")
+        let reply = Draft.responding(.reply,letter:message,content:Content(text:"Hello"),account:owner,locale:de)
+        XCTAssertTrue(reply.body.contains("Sam schrieb am"))
+        XCTAssertTrue(reply.body.contains("> Hello"))
     }
 }

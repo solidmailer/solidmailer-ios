@@ -12,7 +12,7 @@ for key, item in strings.items():
         part = item["localizations"][lang]["stringUnit"]
         assert part["state"] == "translated" and part["value"].strip(), (key,lang)
         assert part["value"].count("@") == key.count("@"), (key,lang)
-literal = r'(?:(?:PasswordField|recipient|serverField|Picker|TextField|SecureField|Button|Section|Label|Text|ContentUnavailableView|Toggle|DisclosureGroup|NavigationLink|Link|LabeledContent|navigationTitle|confirmationDialog|alert|accessibilityLabel|accessibilityHint|Menu)\(|localized:|prompt:)\s*"([^"\n]+)"'
+literal = r'(?:(?:mailString|PasswordField|recipient|serverField|Picker|TextField|SecureField|Button|Section|Label|Text|ContentUnavailableView|Toggle|DisclosureGroup|NavigationLink|Link|LabeledContent|navigationTitle|confirmationDialog|alert|accessibilityLabel|accessibilityHint|Menu)\(|localized:|prompt:)\s*"([^"\n]+)"'
 for source in app.rglob("*.swift"):
     for text in re.findall(literal, source.read_text()):
         key = re.sub(r"\\\([^)]+\)", "%@", text)

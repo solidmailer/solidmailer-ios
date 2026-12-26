@@ -24,6 +24,7 @@
 		385816DEF36D4B9AA82DBCCA /* Inbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = D49D36D83EB14021B494886B /* Inbox.swift */; };
 		EE5563915B96418F860F9590 /* Compose.swift in Sources */ = {isa = PBXBuildFile; fileRef = 755E94EF161B462688C0D70E /* Compose.swift */; };
 		BF4B523B967540F59D2350C8 /* Brand.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBF229DC3D9E46A384FBBFB7 /* Brand.swift */; };
+		FB84BCC703A341BFAFA73626 /* Languages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72F66F1C4F224198BDCA7B80 /* Languages.swift */; };
 		66CC5CED055A47E8A711B150 /* Accounts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1593F5009983454E8068B090 /* Accounts.swift */; };
 		B93B6873615443A88A64C436 /* SampleMail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9098232B5ABF454E88B626B4 /* SampleMail.swift */; };
 		1493F47CA927482CA7AB4AF0 /* StateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2889BD1820A945E8A5489B46 /* StateTests.swift */; };
@@ -70,6 +71,7 @@
 		D49D36D83EB14021B494886B /* Inbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Inbox.swift; sourceTree = "<group>"; };
 		755E94EF161B462688C0D70E /* Compose.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Compose.swift; sourceTree = "<group>"; };
 		BBF229DC3D9E46A384FBBFB7 /* Brand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Brand.swift; sourceTree = "<group>"; };
+		72F66F1C4F224198BDCA7B80 /* Languages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Languages.swift; sourceTree = "<group>"; };
 		1593F5009983454E8068B090 /* Accounts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Accounts.swift; sourceTree = "<group>"; };
 		9098232B5ABF454E88B626B4 /* SampleMail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleMail.swift; sourceTree = "<group>"; };
 		2889BD1820A945E8A5489B46 /* StateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateTests.swift; sourceTree = "<group>"; };
@@ -178,6 +180,7 @@
 			children = (
 				1593F5009983454E8068B090 /* Accounts.swift */,
 				BBF229DC3D9E46A384FBBFB7 /* Brand.swift */,
+				72F66F1C4F224198BDCA7B80 /* Languages.swift */,
 				755E94EF161B462688C0D70E /* Compose.swift */,
 				D49D36D83EB14021B494886B /* Inbox.swift */,
 				50BB989E1791430492FCB478 /* Reader.swift */,
@@ -311,6 +314,7 @@
 				2158ECA58010E263059CC68D /* Bridge.m in Sources */,
 				66CC5CED055A47E8A711B150 /* Accounts.swift in Sources */,
 				BF4B523B967540F59D2350C8 /* Brand.swift in Sources */,
+				FB84BCC703A341BFAFA73626 /* Languages.swift in Sources */,
 				EE5563915B96418F860F9590 /* Compose.swift in Sources */,
 				385816DEF36D4B9AA82DBCCA /* Inbox.swift in Sources */,
 				28B3A38D019644CC930A961B /* Reader.swift in Sources */,

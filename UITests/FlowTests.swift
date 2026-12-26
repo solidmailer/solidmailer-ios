@@ -12,7 +12,7 @@ final class FlowTests: XCTestCase {
     private func launch(_ language: String, sample: Bool = false, large: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-AppleLanguages","("+language+")","-AppleLocale",language == "de" ? "de_DE" : "en_US"]
+        app.launchArguments = ["--ui-tests","--reset-language","-AppleLanguages","("+language+")","-AppleLocale",language == "de" ? "de_DE" : "en_US"]
         if large { app.launchArguments += ["-UIPreferredContentSizeCategoryName","UICTContentSizeCategoryXXXL"] }
         if sample { app.launchArguments.append("--sample-inboxes") }
         else { app.launchArguments += ["--test-setup","--reset-test-setup"] }
@@ -51,7 +51,7 @@ final class FlowTests: XCTestCase {
         // Remote simulators can finish typing after typeText returns.
         let match = NSPredicate(format:"value == %@",expected)
         let updated = XCTNSPredicateExpectation(predicate:match,object:field)
-        XCTAssertEqual(XCTWaiter.wait(for:[updated],timeout:15),.completed,file:file,line:line)
+        XCTAssertEqual(XCTWaiter.wait(for:[updated],timeout:35),.completed,file:file,line:line)
     }
 
     func testPasswordRoundTripAndKeyboardDismissal() {
@@ -90,6 +90,39 @@ final class FlowTests: XCTestCase {
         app.terminate()
     }
 
+    func testLiveLanguageSwitch() {
+        let app = launch("en",sample:true)
+        let mailbox = app.buttons["account-menu"].firstMatch
+        XCTAssertTrue(mailbox.waitForExistence(timeout:15))
+        mailbox.tap()
+        let settings = app.buttons["open-settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout:10))
+        settings.tap()
+        let link = app.descendants(matching:.any)["language-settings"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout:10))
+        link.tap()
+        let german = app.buttons["language-de"].firstMatch
+        XCTAssertTrue(german.waitForExistence(timeout:10))
+        XCTAssertTrue(app.searchFields.firstMatch.exists)
+        snapshot("languages")
+        german.tap()
+        let done = app.buttons["settings-done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout:10))
+        XCTAssertEqual(done.label,"Fertig")
+        snapshot("settings-de")
+        done.tap()
+        let refresh = app.buttons["refresh-mail"].firstMatch
+        XCTAssertTrue(refresh.waitForExistence(timeout:10))
+        XCTAssertEqual(refresh.label,"Aktualisieren")
+        snapshot("mail-de")
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "--reset-language" }
+        app.launch()
+        XCTAssertTrue(refresh.waitForExistence(timeout:15))
+        XCTAssertEqual(refresh.label,"Aktualisieren")
+        app.terminate()
+    }
+
     func testSwitchAndReply() {
         let app = launch("en",sample:true)
         let menu = app.buttons["account-menu"].firstMatch
@@ -104,6 +137,10 @@ final class FlowTests: XCTestCase {
         let subject = app.descendants(matching:.any)["letter-home0"].firstMatch
         XCTAssertTrue(subject.waitForExistence(timeout:6))
         XCTAssertFalse(work.exists)
+        let refresh = app.buttons["refresh-mail"].firstMatch
+        XCTAssertTrue(refresh.waitForExistence(timeout:10))
+        refresh.tap()
+        XCTAssertTrue(subject.waitForExistence(timeout:10))
         snapshot("account")
         subject.tap()
         let reply = app.buttons["reply"].firstMatch

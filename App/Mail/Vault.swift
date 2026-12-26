@@ -73,7 +73,7 @@ struct DraftPreview: Identifiable, Codable, Equatable {
     let account: UUID
     let subject: String
     let excerpt: String
-    var title: String { subject.isEmpty ? String(localized:"No subject") : subject }
+    func title(in locale: Locale) -> String { subject.trimmed.isEmpty ? locale.mailString("No subject") : subject }
 
     init(_ draft: Draft) {
         id = draft.id

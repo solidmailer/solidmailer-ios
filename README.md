@@ -23,11 +23,12 @@ For **solidMailer**, enter the mail server hostname and choose JMAP. Generate an
 For IMAP or POP3, confirm both server names before connecting. By default the SMTP server receives the same login. Use **Advanced settings** for custom ports, another username or separate SMTP credentials. Turn off **Save a copy in Sent** if your provider already saves outgoing messages.
 
 - Tap the mailbox title to switch accounts. Use **Mailboxes** for folders and local drafts.
-- Pull to refresh. Filter unread or starred messages and search loaded headers and previews. Load older mail to expand the search.
+- Pull down, tap the refresh arrow or press **⌘R** to check the open mailbox, including Sent. In All inboxes, refresh checks every account.
+- Tap the mailbox title for **Filter** and the current account’s **Sent** shortcut when supported. Search loaded headers and previews. Load older mail to expand the search.
 - Open a message to reply, reply all, forward or save attachments to Files. Swipe a row for read status, starring, archiving or trash where supported.
 - Compose with a sender picker, Cc, Bcc, attachments and account signatures. Unsent drafts are saved locally. Removing an account removes its local drafts.
 - If a send is interrupted, check Sent before confirming a retry. The warning survives an app restart.
-- English is the default. Choose German in iOS language settings. Translations live in the [String Catalog](App/Resources/Localizable.xcstrings).
+- Choose **Settings → Language** or **Language** during first setup. Search by name and select English, German or the system default. Changes apply immediately. English is the fallback language. Translations live in the [String Catalog](App/Resources/Localizable.xcstrings).
 
 ## Privacy and current limits
 

@@ -106,6 +106,8 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.searchFields.firstMatch.exists)
         snapshot("languages")
         german.tap()
+        let title = app.descendants(matching:.any)["Einstellungen"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout:15))
         let done = app.buttons["settings-done"].firstMatch
         XCTAssertTrue(done.waitForExistence(timeout:10))
         XCTAssertEqual(done.label,"Fertig")

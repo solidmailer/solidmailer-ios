@@ -95,7 +95,7 @@ private struct Sidebar: View {
             }
             Button { adding = true } label: { Label("Add account",systemImage:"plus.circle") }
         }
-        .navigationTitle("Mailboxes")
+        .navigationTitle(locale.mailString("Mailboxes"))
         .toolbar {
             ToolbarItem(placement:.topBarLeading) {
                 Button { settings = true } label: { Label("Settings",systemImage:"gearshape") }

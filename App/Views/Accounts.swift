@@ -285,6 +285,7 @@ private struct EndpointFields: View {
 }
 
 struct Settings: View {
+    @Environment(\.locale) private var locale
     @Environment(MailStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var adding = false
@@ -313,10 +314,13 @@ struct Settings: View {
                     Text("Recent headers and saved drafts stay on this device. Remote images are blocked.").foregroundStyle(Color.detail)
                 }
             }
-            .navigationTitle("Settings")
+            .navigationTitle(locale.mailString("Settings"))
             .toolbar { ToolbarItem(placement:.confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("settings-done") } }
             .sheet(isPresented:$adding) { AddAccount() }
         }
+        // UIKit can restore the old large title while popping the language picker.
+        // Refresh just this sheet's navigation when its language changes.
+        .id(locale.language.languageCode)
     }
 }
 

@@ -142,6 +142,20 @@ final class FlowTests: XCTestCase {
         refresh.tap()
         XCTAssertTrue(subject.waitForExistence(timeout:10))
         snapshot("account")
+        menu.tap()
+        let sent = app.buttons["open-sent"].firstMatch
+        XCTAssertTrue(sent.waitForExistence(timeout:10))
+        sent.tap()
+        let empty = app.buttons["empty-refresh"].firstMatch
+        XCTAssertTrue(empty.waitForExistence(timeout:10))
+        XCTAssertFalse(subject.exists)
+        refresh.tap()
+        XCTAssertTrue(empty.waitForExistence(timeout:10))
+        snapshot("sent")
+        menu.tap()
+        XCTAssertTrue(personal.waitForExistence(timeout:10))
+        personal.tap()
+        XCTAssertTrue(subject.waitForExistence(timeout:10))
         subject.tap()
         let reply = app.buttons["reply"].firstMatch
         XCTAssertTrue(reply.waitForExistence(timeout:8))

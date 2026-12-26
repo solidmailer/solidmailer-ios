@@ -52,16 +52,17 @@ struct MailWindow: View {
             Button("OK") { store.alert = nil }
         } message: { Text(store.alert?.message(in:locale) ?? "") }
         .overlay(alignment:.bottom) {
-            if let notice = store.notice {
-                Text(notice.message(in:locale)).font(.subheadline.weight(.medium)).padding()
+            if store.notice == .sent {
+                Text(MailNotice.sent.message(in:locale)).font(.subheadline.weight(.medium)).padding()
                     .background(.regularMaterial,in:RoundedRectangle(cornerRadius:16))
                     .padding().allowsHitTesting(false)
                     .accessibilityIdentifier("notice")
-                    .task(id:notice) {
-                        try? await Task.sleep(for:.seconds(notice == .sent ? 4 : 2))
-                        if !Task.isCancelled { store.notice = nil }
-                    }
             }
+        }
+        .task(id:store.notice) {
+            guard let notice = store.notice else { return }
+            do { try await Task.sleep(for:.seconds(notice == .sent ? 4 : 2)) } catch { return }
+            if store.notice == notice { store.notice = nil }
         }
     }
 }
@@ -96,7 +97,7 @@ private struct Sidebar: View {
         }
         .navigationTitle("Mailboxes")
         .toolbar {
-            ToolbarItem(placement:.bottomBar) {
+            ToolbarItem(placement:.topBarLeading) {
                 Button { settings = true } label: { Label("Settings",systemImage:"gearshape") }
             }
         }
@@ -136,13 +137,15 @@ private struct InboxView: View {
             if store.scope != .drafts {
                 ToolbarItem(placement:.primaryAction) {
                     Button(action:reload) {
-                        Label("Refresh",systemImage:"arrow.clockwise")
+                        Label("Refresh",systemImage:store.notice == .refreshed ? "checkmark" : "arrow.clockwise")
+                            .contentTransition(.symbolEffect(.replace))
                             .opacity(store.refreshing ? 0 : 1)
                             .overlay { if store.refreshing { ProgressView().controlSize(.small) } }
                     }
                     .keyboardShortcut("r",modifiers:.command)
                     .disabled(store.refreshing)
                     .accessibilityIdentifier("refresh-mail")
+                    .accessibilityValue(store.notice == .refreshed ? MailNotice.refreshed.message(in:locale) : "")
                 }
             }
             ToolbarItem(placement:.primaryAction) {
@@ -164,11 +167,13 @@ private struct InboxView: View {
             Button { store.scope = .all } label: { Label("All inboxes",systemImage:"tray.2") }
                 .accessibilityIdentifier("all-inboxes")
             ForEach(store.data.accounts) { owner in
+                let inbox = store.inbox(owner.id)
+                let selected = inbox.map { store.scope == .folder($0) } ?? false
                 Button {
-                    if let box = store.inbox(owner.id) { store.scope = .folder(box) }
+                    if let inbox { store.scope = .folder(inbox) }
                 } label: {
-                    Label(owner.title,systemImage:store.inbox(owner.id).map { store.scope == .folder($0) } == true ? "checkmark" : "tray")
-                }.disabled(store.inbox(owner.id) == nil).accessibilityIdentifier("switch-"+owner.email)
+                    Label(owner.title,systemImage:selected ? "checkmark" : "tray")
+                }.disabled(inbox == nil).accessibilityIdentifier("switch-"+owner.email)
             }
             if let sent {
                 Button { store.scope = .folder(sent) } label: {
@@ -200,7 +205,10 @@ private struct InboxView: View {
                     Text(verbatim:owner.title).font(.caption2).foregroundStyle(Color.detail)
                 }
             }.lineLimit(1)
-        }.accessibilityLabel("Switch mailbox").accessibilityIdentifier("account-menu")
+        }
+        .accessibilityLabel("Switch mailbox")
+        .accessibilityValue(Text(verbatim:store.title(in:locale)))
+        .accessibilityIdentifier("account-menu")
     }
 
     private var messageList: some View {
@@ -249,7 +257,9 @@ private struct InboxView: View {
                 ContentUnavailableView {
                     Label(store.search.isEmpty && store.filter == .all ? locale.mailString("No messages") :
                           locale.mailString("No matching messages"),systemImage:"tray")
-                } actions: { Button("Refresh",action:reload) }
+                } actions: {
+                    Button("Refresh",action:reload).accessibilityIdentifier("empty-refresh")
+                }
                     .listRowSeparator(.hidden)
             }
         }

@@ -433,7 +433,7 @@ struct Settings: View {
                     ForEach(store.data.accounts) { account in
                         NavigationLink { EditAccount(original:account) } label: {
                             HStack {
-                                Avatar(title:account.title,seed:account.email)
+                                Avatar(title:account.title,color:MailStyle.accountColor(account,in:store.data.accounts))
                                 VStack(alignment:.leading) {
                                     Text(verbatim:account.title).font(.headline).lineLimit(1)
                                     Text(verbatim:account.title == account.email ? account.kind.title : account.email).font(.caption).foregroundStyle(Color.detail)

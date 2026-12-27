@@ -9,6 +9,8 @@ struct MailboxSwitcher: View {
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
     @Binding var next: SwitcherDestination?
+    let wide: Bool
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
         NavigationStack {
@@ -69,7 +71,7 @@ struct MailboxSwitcher: View {
                 }
             }
         }
-        .presentationDetents([.fraction(0.72),.large])
+        .presentationDetents(wide || type.isAccessibilitySize ? [.large] : [.fraction(0.78),.large])
         .presentationDragIndicator(.visible)
     }
 
@@ -80,7 +82,7 @@ struct MailboxSwitcher: View {
             if let inbox { choose(.folder(inbox)) }
         } label: {
             HStack(spacing:12) {
-                Avatar(title:owner.title,seed:owner.email)
+                Avatar(title:owner.title,color:MailStyle.accountColor(owner,in:store.data.accounts))
                 VStack(alignment:.leading,spacing:4) {
                     Text(verbatim:owner.title).font(.headline).lineLimit(1)
                     if owner.title != owner.email {

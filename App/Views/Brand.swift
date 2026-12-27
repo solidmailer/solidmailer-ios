@@ -37,6 +37,13 @@ enum MailStyle {
     static let inset: CGFloat = 16
     static let cardRadius: CGFloat = 16
     static let avatar: CGFloat = 40
+    // Give neighboring accounts distinct colors even if their email addresses
+    // would hash to the same sender color.
+    static func accountColor(_ account: Account, in accounts: [Account]) -> Color {
+        let slot = accounts.firstIndex { $0.id == account.id } ?? 0
+        return Color.initials[(slot * 2) % Color.initials.count]
+    }
+
     static func color(for key: String) -> Color {
         let code = key.lowercased().utf8.reduce(0) { ($0 * 31 + Int($1)) % 65521 }
         return Color.initials[code % Color.initials.count]
@@ -46,11 +53,12 @@ enum MailStyle {
 struct Avatar: View {
     let title: String
     var seed: String? = nil
+    var color: Color? = nil
     var size = MailStyle.avatar
     @Environment(\.dynamicTypeSize) private var type
     var body: some View {
         let initials = title.split(whereSeparator:\.isWhitespace).prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
-        let tint = MailStyle.color(for:seed ?? title)
+        let tint = color ?? MailStyle.color(for:seed ?? title)
         if !type.isAccessibilitySize {
             Text(verbatim:initials).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.65)
                 .foregroundStyle(tint).frame(width:size,height:size)

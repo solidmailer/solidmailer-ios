@@ -22,7 +22,14 @@ struct MailWindow: View {
             if let id = store.selection, let letter = store.message(id) {
                 Reader(letter:letter).id(id)
             } else {
-                MailPlaceholder(title:locale.mailString("Select a message"))
+                VStack(spacing:16) {
+                    Image("mark").resizable().frame(width:48,height:48).accessibilityHidden(true)
+                    if store.locations.contains(where:{ store.data.pages[$0]?.isEmpty == false }) {
+                        Text("Select a message").font(.headline)
+                    } else {
+                        Text(verbatim:"solidMailer").font(.title2.bold()).tracking(-0.7)
+                    }
+                }
             }
         }
         .navigationSplitViewStyle(.balanced)
@@ -88,7 +95,7 @@ private struct Sidebar: View {
                     }
                 } header: {
                     HStack(spacing:8) {
-                        Avatar(title:account.title,seed:account.email,size:28)
+                        Avatar(title:account.title,color:MailStyle.accountColor(account,in:store.data.accounts),size:28)
                         Text(verbatim:account.title).font(.subheadline.weight(.semibold)).lineLimit(1)
                     }.textCase(nil).foregroundStyle(.primary)
                 }
@@ -157,7 +164,7 @@ private struct InboxView: View {
             }
         }
         .sheet(isPresented:$switching,onDismiss:openDestination) {
-            MailboxSwitcher(next:$next)
+            MailboxSwitcher(next:$next,wide:wide)
         }
         .sensoryFeedback(.selection,trigger:store.filter)
         .animation(reduceMotion ? nil : .easeInOut(duration:0.18),value:store.scope)
@@ -352,18 +359,23 @@ private struct MessageRow: View {
                     }
             }
             VStack(alignment:.leading,spacing:4) {
-                let name = Text(verbatim:sender).font(.body.weight(letter.seen ? .medium : .bold))
-                if type.isAccessibilitySize { name.lineLimit(2) }
-                HStack(spacing:6) {
-                    if !type.isAccessibilitySize { name.lineLimit(1) }
-                    else if !letter.seen { Text("Unread").foregroundStyle(Color.brand) }
-                    Spacer(minLength:0)
-                    if let owner, !type.isAccessibilitySize { accountBadge(owner) }
-                    if letter.date != .distantPast {
-                        Text(letter.date,format:Calendar.current.isDateInToday(letter.date) ?
-                            .dateTime.hour().minute() : .dateTime.day().month(.abbreviated))
-                            .font(.caption).foregroundStyle(Color.detail)
-                            .monospacedDigit().lineLimit(1).layoutPriority(1)
+                if type.isAccessibilitySize {
+                    senderName(sender).lineLimit(2)
+                    HStack {
+                        if !letter.seen { Text("Unread").foregroundStyle(Color.brand) }
+                        Spacer(minLength:0)
+                        timestamp
+                    }
+                } else if let owner {
+                    ViewThatFits(in:.horizontal) {
+                        senderLine(sender,owner:owner,compact:false)
+                        senderLine(sender,owner:owner,compact:true)
+                    }
+                } else {
+                    HStack(spacing:6) {
+                        senderName(sender).lineLimit(1)
+                        Spacer(minLength:0)
+                        timestamp
                     }
                 }
                 HStack(alignment:.firstTextBaseline,spacing:6) {
@@ -386,13 +398,38 @@ private struct MessageRow: View {
         .accessibilityValue(letter.seen || type.isAccessibilitySize ? "" : locale.mailString("Unread"))
     }
 
-    private func accountBadge(_ account: Account) -> some View {
-        let tint = MailStyle.color(for:account.email)
-        return Text(verbatim:account.title).lineLimit(1).truncationMode(.middle)
+    private func senderName(_ sender: String) -> some View {
+        Text(verbatim:sender).font(.body.weight(letter.seen ? .medium : .bold))
+    }
+
+    private func senderLine(_ sender: String,owner: Account,compact: Bool) -> some View {
+        HStack(spacing:6) {
+            senderName(sender).lineLimit(1).fixedSize(horizontal:!compact,vertical:false)
+            Spacer(minLength:0)
+            accountBadge(owner,compact:compact)
+            timestamp
+        }
+    }
+
+    @ViewBuilder private var timestamp: some View {
+        if letter.date != .distantPast {
+            Text(letter.date,format:Calendar.current.isDateInToday(letter.date) ?
+                .dateTime.hour().minute() : .dateTime.day().month(.abbreviated))
+                .font(.caption).foregroundStyle(Color.detail)
+                .monospacedDigit().lineLimit(1).layoutPriority(1)
+        }
+    }
+
+    private func accountBadge(_ account: Account,compact: Bool = false) -> some View {
+        let tint = MailStyle.accountColor(account,in:store.data.accounts)
+        let text = compact ? String(account.title.prefix(1)).uppercased() : account.title
+        return Text(verbatim:text).lineLimit(1).truncationMode(.middle)
             .font(.caption2.weight(.semibold))
             .foregroundStyle(tint).frame(maxWidth:type.isAccessibilitySize ? nil : 68)
+            .fixedSize(horizontal:!type.isAccessibilitySize,vertical:false)
             .padding(.horizontal,6).padding(.vertical,2)
             .background(tint.opacity(0.10),in:Capsule())
+            .accessibilityLabel(Text(verbatim:account.title))
     }
 }
 

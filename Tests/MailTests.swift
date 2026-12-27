@@ -13,18 +13,33 @@ final class MailTests: XCTestCase {
 extension MailTests {
     @MainActor func testNativeLaunchScreen() throws {
         XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey:"UILaunchStoryboardName") as? String,"LaunchScreen")
-        let storyboard = UIStoryboard(name:"LaunchScreen",bundle:.main)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        var captures = [String:Data]()
         for (name,size,dark) in [("launch",CGSize(width:393,height:852),false),
                                  ("launch-dark",CGSize(width:393,height:852),true),
-                                 ("launch-wide",CGSize(width:1194,height:834),false)] {
-            let controller = try XCTUnwrap(storyboard.instantiateInitialViewController())
+                                 ("launch-wide",CGSize(width:1194,height:834),false),
+                                 ("launch-landscape",CGSize(width:852,height:393),false)] {
+            // A detached view can retain the host app's color scheme. Use a
+            // separate, non-key window to resolve the actual storyboard assets.
+            let window = UIWindow(windowScene:scene)
+            let style: UIUserInterfaceStyle = dark ? .dark : .light
+            window.overrideUserInterfaceStyle = style
+            var loaded: UIViewController?
+            UITraitCollection(userInterfaceStyle:style).performAsCurrent {
+                loaded = UIStoryboard(name:"LaunchScreen",bundle:.main).instantiateInitialViewController()
+                loaded?.loadViewIfNeeded()
+            }
+            let controller = try XCTUnwrap(loaded)
             let view = try XCTUnwrap(controller.view)
-            view.overrideUserInterfaceStyle = dark ? .dark : .light
+            window.addSubview(view)
+            defer { view.removeFromSuperview(); window.isHidden = true }
+            view.overrideUserInterfaceStyle = style
             view.frame = CGRect(origin:.zero,size:size)
             view.setNeedsLayout()
             view.layoutIfNeeded()
             let art = try XCTUnwrap(view.subviews.compactMap { $0 as? UIImageView }.first)
             XCTAssertNotNil(art.image)
+            XCTAssertEqual(art.traitCollection.userInterfaceStyle,style)
             XCTAssertGreaterThanOrEqual(art.frame.width,size.width-1)
             XCTAssertEqual(art.frame.maxY,size.height,accuracy:1)
             let brand = try XCTUnwrap(view.subviews.compactMap { $0 as? UIStackView }.first)
@@ -34,11 +49,14 @@ extension MailTests {
             let image = UIGraphicsImageRenderer(size:size,format:format).image { context in
                 view.layer.render(in:context.cgContext)
             }
-            let shot = XCTAttachment(data:try XCTUnwrap(image.pngData()),uniformTypeIdentifier:"public.png")
+            let bytes = try XCTUnwrap(image.pngData())
+            captures[name] = bytes
+            let shot = XCTAttachment(data:bytes,uniformTypeIdentifier:"public.png")
             shot.name = name
             shot.lifetime = .keepAlways
             add(shot)
         }
+        XCTAssertNotEqual(captures["launch"],captures["launch-dark"])
     }
 
     func testHTMLRenderingAndPrivacy() async throws {

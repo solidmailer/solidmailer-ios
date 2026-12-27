@@ -193,6 +193,22 @@
         }
       }
     },
+    "Appearance": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appearance"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erscheinungsbild"
+          }
+        }
+      }
+    },
     "Archive": {
       "localizations": {
         "en": {
@@ -369,6 +385,22 @@
         }
       }
     },
+    "Choose a server": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a server"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server auswählen"
+          }
+        }
+      }
+    },
     "Choose readable files totaling 15 MB or less.": {
       "localizations": {
         "en": {
@@ -461,6 +493,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Verbindung fehlgeschlagen. Prüfe den Server und deine Internetverbindung."
+          }
+        }
+      }
+    },
+    "Dark": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dark"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dunkel"
           }
         }
       }
@@ -621,6 +669,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Filter"
+          }
+        }
+      }
+    },
+    "Find mail servers": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find mail servers"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mailserver suchen"
+          }
+        }
+      }
+    },
+    "Finding mail servers…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finding mail servers…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mailserver werden gesucht…"
           }
         }
       }
@@ -829,6 +909,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lass die Passwortfelder leer, um die bisherigen Passwörter zu behalten."
+          }
+        }
+      }
+    },
+    "Light": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hell"
           }
         }
       }
@@ -1121,6 +1217,22 @@
         }
       }
     },
+    "No settings found. Enter your server details.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No settings found. Enter your server details."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Einstellungen gefunden. Gib deine Serverdaten ein."
+          }
+        }
+      }
+    },
     "No subject": {
       "localizations": {
         "en": {
@@ -1149,6 +1261,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "OK"
+          }
+        }
+      }
+    },
+    "Only the domain is used for discovery.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the domain is used for discovery."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für die Suche wird nur die Domain verwendet."
+          }
+        }
+      }
+    },
+    "Open in browser": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open in browser"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Im Browser öffnen"
+          }
+        }
+      }
+    },
+    "Open link?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open link?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link öffnen?"
           }
         }
       }
@@ -1213,6 +1373,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Port"
+          }
+        }
+      }
+    },
+    "Preferences": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preferences"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voreinstellungen"
           }
         }
       }
@@ -1373,6 +1549,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Allen antworten"
+          }
+        }
+      }
+    },
+    "Reply to": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reply to"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antwort an"
           }
         }
       }
@@ -1681,6 +1873,22 @@
         }
       }
     },
+    "Set up manually": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up manually"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manuell einrichten"
+          }
+        }
+      }
+    },
     "Settings": {
       "localizations": {
         "en": {
@@ -1713,6 +1921,38 @@
         }
       }
     },
+    "Show formatted email": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show formatted email"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formatierte E-Mail anzeigen"
+          }
+        }
+      }
+    },
+    "Show or hide recipients": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show or hide recipients"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empfänger ein- oder ausblenden"
+          }
+        }
+      }
+    },
     "Show password": {
       "localizations": {
         "en": {
@@ -1725,6 +1965,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Passwort anzeigen"
+          }
+        }
+      }
+    },
+    "Show plain text": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show plain text"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur Text anzeigen"
           }
         }
       }

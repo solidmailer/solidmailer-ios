@@ -84,6 +84,7 @@ final class ConnectionTests: XCTestCase {
         let client = MailService.connect(a,Credentials(password:"local-test-only"))
         let boxes = try await client.folders()
         let inbox = try XCTUnwrap(boxes.first(where:{ $0.role == .inbox }))
+        if kind == .imap { XCTAssertEqual(inbox.unread,1) }
         try await client.verifySending()
         let page = try await client.page(Location(account:a.id,folder:inbox.id),offset:0)
         let item = try XCTUnwrap(page.items.first)

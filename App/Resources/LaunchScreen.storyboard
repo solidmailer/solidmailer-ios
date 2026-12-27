@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="23504" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" launchScreen="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES" initialViewController="U0n-7x-rT9">
+    <device id="retina6_12" orientation="portrait" appearance="light"/>
+    <dependencies>
+        <deployment identifier="iOS"/>
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23506"/>
+        <capability name="Named colors" minToolsVersion="9.0"/>
+        <capability name="Safe area layout guides" minToolsVersion="9.0"/>
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
+    </dependencies>
+    <scenes>
+        <scene sceneID="PEy-zi-zCy">
+            <objects>
+                <viewController id="U0n-7x-rT9" sceneMemberID="viewController">
+                    <view key="view" clipsSubviews="YES" contentMode="scaleToFill" id="goH-oQ-LRt">
+                        <rect key="frame" x="0.0" y="0.0" width="393" height="852"/>
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <subviews>
+                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleToFill" horizontalCompressionResistancePriority="200" verticalCompressionResistancePriority="200" image="range" translatesAutoresizingMaskIntoConstraints="NO" id="Spg-4b-kYx">
+                                <rect key="frame" x="0.0" y="323.67" width="1207.33" height="528.33"/>
+                                <constraints>
+                                    <constraint firstAttribute="width" secondItem="Spg-4b-kYx" secondAttribute="height" multiplier="16:7" priority="820" id="ptr-A1-8a4"/>
+                                </constraints>
+                            </imageView>
+                            <stackView opaque="NO" contentMode="scaleToFill" alignment="center" spacing="12" translatesAutoresizingMaskIntoConstraints="NO" id="dha-rk-gy1">
+                                <rect key="frame" x="76.5" y="229.67" width="240" height="52"/>
+                                <subviews>
+                                    <imageView userInteractionEnabled="NO" contentMode="scaleAspectFit" image="mark" translatesAutoresizingMaskIntoConstraints="NO" id="cCe-XL-6Nr">
+                                        <rect key="frame" x="0.0" y="0.0" width="52" height="52"/>
+                                        <constraints>
+                                            <constraint firstAttribute="height" constant="52" id="cTR-VT-wcy"/>
+                                            <constraint firstAttribute="width" constant="52" id="SXN-Dh-Q3M"/>
+                                        </constraints>
+                                    </imageView>
+                                    <label opaque="NO" userInteractionEnabled="NO" contentMode="left" text="solidMailer" lineBreakMode="tailTruncation" minimumScaleFactor="0.65" translatesAutoresizingMaskIntoConstraints="NO" id="hrn-oD-Mv8">
+                                        <rect key="frame" x="64" y="5.67" width="176" height="40.67"/>
+                                        <fontDescription key="fontDescription" type="boldSystem" pointSize="34"/>
+                                    </label>
+                                </subviews>
+                            </stackView>
+                        </subviews>
+                        <viewLayoutGuide key="safeArea" id="YQo-Hm-aPe"/>
+                        <color key="backgroundColor" name="Sky"/>
+                        <constraints>
+                            <constraint firstItem="Spg-4b-kYx" firstAttribute="leading" secondItem="goH-oQ-LRt" secondAttribute="leading" id="KDg-Wl-QG3"/>
+                            <constraint firstItem="Spg-4b-kYx" firstAttribute="bottom" secondItem="goH-oQ-LRt" secondAttribute="bottom" id="ofK-Je-q8J"/>
+                            <constraint firstItem="Spg-4b-kYx" firstAttribute="width" relation="greaterThanOrEqual" secondItem="goH-oQ-LRt" secondAttribute="width" id="Uqu-9U-tua"/>
+                            <constraint firstItem="Spg-4b-kYx" firstAttribute="width" secondItem="goH-oQ-LRt" secondAttribute="width" priority="770" id="j0K-d1-l1N"/>
+                            <constraint firstItem="Spg-4b-kYx" firstAttribute="height" secondItem="goH-oQ-LRt" secondAttribute="height" multiplier="0.62" priority="800" id="raI-m0-FZ4"/>
+                            <constraint firstItem="Spg-4b-kYx" firstAttribute="height" relation="lessThanOrEqual" secondItem="goH-oQ-LRt" secondAttribute="height" multiplier="0.85" id="jNY-ep-MHQ"/>
+                            <constraint firstItem="dha-rk-gy1" firstAttribute="centerX" secondItem="YQo-Hm-aPe" secondAttribute="centerX" id="U9E-z7-CUl"/>
+                            <constraint firstItem="dha-rk-gy1" firstAttribute="centerY" secondItem="goH-oQ-LRt" secondAttribute="centerY" multiplier="0.6" id="Ji3-eM-cNR"/>
+                            <constraint firstItem="dha-rk-gy1" firstAttribute="width" relation="lessThanOrEqual" secondItem="YQo-Hm-aPe" secondAttribute="width" constant="-32" id="2C5-LL-Xzg"/>
+                        </constraints>
+                    </view>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="Zry-uz-yX4" sceneMemberID="firstResponder"/>
+            </objects>
+        </scene>
+    </scenes>
+    <resources>
+        <image name="mark" width="48" height="48"/>
+        <image name="range" width="2560" height="1120"/>
+        <namedColor name="Sky">
+            <color red="0.9843" green="0.9922" blue="0.9882" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+        </namedColor>
+    </resources>
+</document>

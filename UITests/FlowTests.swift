@@ -135,6 +135,7 @@ final class FlowTests: XCTestCase {
         menu.tap()
         let personal = app.buttons["switch-home@example.test"].firstMatch
         XCTAssertTrue(personal.waitForExistence(timeout:6))
+        snapshot("switcher")
         personal.tap()
         let subject = app.descendants(matching:.any)["letter-home0"].firstMatch
         XCTAssertTrue(subject.waitForExistence(timeout:6))
@@ -172,6 +173,72 @@ final class FlowTests: XCTestCase {
         snapshot("reply")
         send.tap()
         XCTAssertTrue(app.staticTexts["notice"].firstMatch.waitForExistence(timeout:6))
+        app.terminate()
+    }
+
+    func testAppearanceAndHTML() {
+        let app = launch("en",sample:true)
+        let menu = app.buttons["account-menu"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout:25))
+        menu.tap()
+        let settings = app.buttons["open-settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout:15))
+        settings.tap()
+        let appearance = app.descendants(matching:.any)["appearance-settings"].firstMatch
+        XCTAssertTrue(appearance.waitForExistence(timeout:15))
+        appearance.tap()
+        let dark = app.buttons["appearance-dark"].firstMatch
+        XCTAssertTrue(dark.waitForExistence(timeout:15))
+        dark.tap()
+        let selected = XCTNSPredicateExpectation(predicate:NSPredicate(format:"isSelected == true"),object:dark)
+        XCTAssertEqual(XCTWaiter.wait(for:[selected],timeout:15),.completed)
+        snapshot("appearance")
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "--reset-language" }
+        app.launch()
+        let row = app.descendants(matching:.any)["letter-studio0"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout:25))
+        snapshot("inbox-dark")
+        row.tap()
+        let agenda = app.links["Review agenda"].firstMatch
+        XCTAssertTrue(agenda.waitForExistence(timeout:25))
+        snapshot("formatted")
+        agenda.tap()
+        let cancel = app.alerts.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout:12))
+        snapshot("link-confirm")
+        cancel.tap()
+        let details = app.buttons["recipient-details"].firstMatch
+        XCTAssertTrue(details.waitForExistence(timeout:15))
+        details.tap()
+        snapshot("recipients")
+        app.buttons["message-more"].firstMatch.tap()
+        let change = app.buttons["change-format"].firstMatch
+        XCTAssertTrue(change.waitForExistence(timeout:12))
+        change.tap()
+        XCTAssertTrue(app.staticTexts["plain-mail"].firstMatch.waitForExistence(timeout:15))
+        app.terminate()
+    }
+
+    func testAutomaticServerSelection() {
+        let app = launch("en")
+        let field = app.textFields["email"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout:25))
+        field.tap()
+        let tutorial = app.buttons["Continue"].firstMatch
+        if tutorial.waitForExistence(timeout:4) && tutorial.isHittable { tutorial.tap() }
+        field.typeText("alex@example.test")
+        assertEntry(field,equals:"alex@example.test")
+        app.staticTexts["Add your mailbox"].firstMatch.tap()
+        let result = app.buttons["use-imap"].firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout:20))
+        snapshot("discovery")
+        result.tap()
+        let host = app.textFields["host"].firstMatch
+        XCTAssertTrue(host.waitForExistence(timeout:12))
+        assertEntry(host,equals:"imap.example.test")
+        assertEntry(app.textFields["smtpHost"].firstMatch,equals:"smtp.example.test")
+        snapshot("review-servers")
         app.terminate()
     }
 }

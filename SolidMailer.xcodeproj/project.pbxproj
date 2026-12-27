@@ -30,6 +30,11 @@
 		1493F47CA927482CA7AB4AF0 /* StateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2889BD1820A945E8A5489B46 /* StateTests.swift */; };
 		5FA9F3488D0B48AB9AB77918 /* ConnectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A183A0A5DF34BF0B8C13F3B /* ConnectionTests.swift */; };
 		8FC97537027C4479BA48B52B /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = D91BCB8185D1478CB5598230 /* Localizable.xcstrings */; };
+		F4F44425E18846A7BDF2D12C /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = F0FF4CC4585D4EC99208CAE9 /* LaunchScreen.storyboard */; };
+		CC83EC374D434537A7CA5CFD /* Discovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82DE532C88F84ABC82C4464B /* Discovery.swift */; };
+		EAFE40FCDE0B4B37B39FE124 /* MailHTML.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE3A7B479081441D9DD144A3 /* MailHTML.swift */; };
+		3AD36325556A4DEBBA8941A5 /* Switcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C505E71B6F045F68E08AEE2 /* Switcher.swift */; };
+		DD9F51AE620B438BA27188AD /* Appearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A084556EA5D434394FAE8F5 /* Appearance.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -77,6 +82,11 @@
 		2889BD1820A945E8A5489B46 /* StateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateTests.swift; sourceTree = "<group>"; };
 		2A183A0A5DF34BF0B8C13F3B /* ConnectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionTests.swift; sourceTree = "<group>"; };
 		D91BCB8185D1478CB5598230 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		F0FF4CC4585D4EC99208CAE9 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
+		82DE532C88F84ABC82C4464B /* Discovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Discovery.swift; sourceTree = "<group>"; };
+		CE3A7B479081441D9DD144A3 /* MailHTML.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MailHTML.swift; sourceTree = "<group>"; };
+		3C505E71B6F045F68E08AEE2 /* Switcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Switcher.swift; sourceTree = "<group>"; };
+		0A084556EA5D434394FAE8F5 /* Appearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Appearance.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -117,6 +127,7 @@
 				AB25736835B2D4F4FFAC97E3 /* Bridge.m */,
 				BDC5BC018EFA52F48E9FF857 /* JMAP.swift */,
 				FFE1D66F0139858811B6A596 /* MailStore.swift */,
+				82DE532C88F84ABC82C4464B /* Discovery.swift */,
 				4B522CD295B43A763991418B /* Models.swift */,
 				AC1896BF85F64D4E8D803E41 /* Transport.swift */,
 				370F069300FD6BFFE3103BC6 /* Vault.swift */,
@@ -130,6 +141,7 @@
 				D91BCB8185D1478CB5598230 /* Localizable.xcstrings */,
 				5E117C136B2F24BD4E5E1B3B /* Assets.xcassets */,
 				861861FD5B3EAE17A2F943E7 /* Notices.txt */,
+				F0FF4CC4585D4EC99208CAE9 /* LaunchScreen.storyboard */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -180,10 +192,13 @@
 			children = (
 				1593F5009983454E8068B090 /* Accounts.swift */,
 				BBF229DC3D9E46A384FBBFB7 /* Brand.swift */,
+				0A084556EA5D434394FAE8F5 /* Appearance.swift */,
 				72F66F1C4F224198BDCA7B80 /* Languages.swift */,
 				755E94EF161B462688C0D70E /* Compose.swift */,
 				D49D36D83EB14021B494886B /* Inbox.swift */,
+				3C505E71B6F045F68E08AEE2 /* Switcher.swift */,
 				50BB989E1791430492FCB478 /* Reader.swift */,
+				CE3A7B479081441D9DD144A3 /* MailHTML.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -301,6 +316,7 @@
 				754DEB369C920E556E478643 /* Assets.xcassets in Resources */,
 				8FC97537027C4479BA48B52B /* Localizable.xcstrings in Resources */,
 				9652A20C13056117BC557251 /* Notices.txt in Resources */,
+				F4F44425E18846A7BDF2D12C /* LaunchScreen.storyboard in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -314,12 +330,16 @@
 				2158ECA58010E263059CC68D /* Bridge.m in Sources */,
 				66CC5CED055A47E8A711B150 /* Accounts.swift in Sources */,
 				BF4B523B967540F59D2350C8 /* Brand.swift in Sources */,
+				DD9F51AE620B438BA27188AD /* Appearance.swift in Sources */,
 				FB84BCC703A341BFAFA73626 /* Languages.swift in Sources */,
 				EE5563915B96418F860F9590 /* Compose.swift in Sources */,
 				385816DEF36D4B9AA82DBCCA /* Inbox.swift in Sources */,
+				3AD36325556A4DEBBA8941A5 /* Switcher.swift in Sources */,
 				28B3A38D019644CC930A961B /* Reader.swift in Sources */,
+				EAFE40FCDE0B4B37B39FE124 /* MailHTML.swift in Sources */,
 				B4AA72EB72AA8602E4F2AF94 /* JMAP.swift in Sources */,
 				D482BBEED20115929E2A5BD0 /* MailStore.swift in Sources */,
+				CC83EC374D434537A7CA5CFD /* Discovery.swift in Sources */,
 				E56A9ADD6AF8038E51A23D4D /* Models.swift in Sources */,
 				B93B6873615443A88A64C436 /* SampleMail.swift in Sources */,
 				14AA3EBD578D0A4AF9543877 /* SolidMailerApp.swift in Sources */,
@@ -403,7 +423,9 @@
 				INFOPLIST_KEY_CFBundleDisplayName = solidMailer;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
+				HEADER_SEARCH_PATHS = ("$(inherited)", "$(SDKROOT)/usr/include/libxml2");
+				OTHER_LDFLAGS = ("$(inherited)", "-lxml2");
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -528,7 +550,9 @@
 				INFOPLIST_KEY_CFBundleDisplayName = solidMailer;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
+				HEADER_SEARCH_PATHS = ("$(inherited)", "$(SDKROOT)/usr/include/libxml2");
+				OTHER_LDFLAGS = ("$(inherited)", "-lxml2");
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (

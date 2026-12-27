@@ -106,6 +106,15 @@ final class MailStore {
     func folder(_ location: Location) -> Folder? {
         folders(location.account).first { $0.id == location.folder }
     }
+    func unread(_ box: Location) -> Int {
+        if let total = folder(box)?.unread { return total }
+        return data.pages[box]?.lazy.filter { !$0.seen }.count ?? 0
+    }
+
+    var inboxUnread: Int {
+        data.accounts.compactMap { inbox($0.id) }.reduce(0) { $0 + unread($1) }
+    }
+
     var currentAccount: Account? {
         if case .folder(let box) = scope { return account(box.account) }
         return nil

@@ -228,6 +228,18 @@ struct Attachment: Identifiable, Codable, Equatable {
         self.type = type.safeHeader && type.range(of: #"^[a-zA-Z0-9._+-]+/[a-zA-Z0-9._+-]+$"#, options: .regularExpression) != nil ? type : "application/octet-stream"
         self.data = data
     }
+    var symbol: String {
+        let kind = UTType(filenameExtension:(name as NSString).pathExtension) ?? UTType(mimeType:type)
+        guard let kind else { return "doc" }
+        if kind.conforms(to:.pdf) { return "doc.richtext" }
+        if kind.conforms(to:.image) { return "photo" }
+        if kind.conforms(to:.audio) { return "waveform" }
+        if kind.conforms(to:.movie) { return "film" }
+        if kind.conforms(to:.archive) { return "archivebox" }
+        if kind.conforms(to:.spreadsheet) { return "tablecells" }
+        if kind.conforms(to:.text) { return "doc.text" }
+        return "doc"
+    }
     var fields: Fields { ["name":name, "type":type, "data":data] }
     func sizeLabel(in locale: Locale) -> String {
         Int64(data.count).formatted(.byteCount(style:.file).locale(locale))
@@ -235,6 +247,7 @@ struct Attachment: Identifiable, Codable, Equatable {
 }
 
 struct Content {
+    var formatted: MailHTML? = nil
     var text = ""
     var messageID = ""
     var references = [String]()

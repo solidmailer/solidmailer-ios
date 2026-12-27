@@ -27,7 +27,7 @@ actor SampleMail: MailTransport {
         ]
         let rows = examples.enumerated().map { index, sample in
             Letter(id:MessageID(location:location,remote:(work ? "studio" : "home")+String(index)),
-                   sender:sample.0,address:"person@example.test",to:[work ? "alex@example.test" : "home@example.test"],
+                   sender:sample.0,address:String(sample.0.split(separator:" ")[0]).lowercased()+"@example.test",to:[work ? "alex@example.test" : "home@example.test"],
                    subject:sample.1,snippet:sample.2,
                    date:Date().addingTimeInterval(-Double(300+index*5400+(work ? 0 : 2100))),
                    seen:index > 0,starred:work && index == 1,attached:work && index == 0)
@@ -36,7 +36,20 @@ actor SampleMail: MailTransport {
         return MailPage(items:rows,next:nil)
     }
     func read(_ letter: Letter) async throws -> Content {
-        Content(text:"Hi Alex,\n\n"+letter.snippet+"\n\n"+letter.sender,
+        if letter.id.remote == "studio0" {
+            let source = """
+            Subject: Design review
+            To: alex@example.test
+            Content-Type: text/html; charset=utf-8
+
+            <p>Hi Alex,</p><p>The new layouts are ready. Can we take a look together <b>tomorrow</b>?</p>
+            <p><a href="https://example.test/plan">Review agenda</a></p><p>Maya</p>
+            """
+            var body = try await MailService.parse(Data(source.replacingOccurrences(of:"\n",with:"\r\n").utf8))
+            body.files = [Attachment(name:"Design notes.txt",type:"text/plain",data:Data("Review".utf8))]
+            return body
+        }
+        return Content(text:"Hi Alex,\n\n"+letter.snippet+"\n\n"+letter.sender,
                 messageID:"test@example.test",to:letter.to,files:letter.attached ?
                 [Attachment(name:"Notes.txt",type:"text/plain",data:Data("Review".utf8))] : [])
     }

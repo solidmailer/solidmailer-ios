@@ -5,6 +5,7 @@ struct SolidMailerApp: App {
     @State private var store: MailStore
     @Environment(\.locale) private var systemLocale
     @AppStorage(AppLanguage.preferenceKey) private var language = AppLanguage.system
+    @AppStorage(AppAppearance.key) private var appearance = AppAppearance.system
     @Environment(\.scenePhase) private var phase
 
     init() {
@@ -12,6 +13,7 @@ struct SolidMailerApp: App {
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("--ui-tests") && arguments.contains("--reset-language") {
             UserDefaults.standard.removeObject(forKey:AppLanguage.preferenceKey)
+            UserDefaults.standard.removeObject(forKey:AppAppearance.key)
         }
         if arguments.contains("--test-setup") {
             // UI tests must never reveal or overwrite a developer's real pending setup.
@@ -43,6 +45,7 @@ struct SolidMailerApp: App {
                 }
             }
             .environment(store)
+            .preferredColorScheme(appearance.scheme)
             .environment(\.locale,language.locale ?? systemLocale)
             .background(KeyboardDismissal().frame(width:0,height:0))
             .sensoryFeedback(.success,trigger:store.data.accounts.count) { old, new in new > old }

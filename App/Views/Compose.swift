@@ -58,7 +58,7 @@ struct Compose: View {
                     Divider()
                     ForEach(draft.files) { file in
                         HStack(spacing:10) {
-                            Image(systemName:"paperclip")
+                            Image(systemName:file.symbol)
                             Text(verbatim:file.name).lineLimit(1)
                             Spacer()
                             Text(file.sizeLabel(in:locale)).foregroundStyle(Color.detail)

@@ -4,7 +4,12 @@ struct AddAccount: View {
     @Environment(\.locale) private var locale
     @Environment(MailStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var type
+    @FocusState private var editingEmail: Bool
+    @State private var manual = false
+    @State private var searching = false
+    @State private var noServers = false
+    @State private var query: String?
+    @State private var found = [ServerSuggestion]()
     @Environment(\.scenePhase) private var phase
     @State private var setup = AccountSetup()
     @State private var saved: AccountSetup?
@@ -31,6 +36,32 @@ struct AddAccount: View {
                 if phase == .active { restore() } else { remember() }
             }
             .onDisappear { remember() }
+            .onChange(of:editingEmail) { wasEditing, editing in
+                if wasEditing && !editing && !manual && found.isEmpty && ServerSuggestion.domain(for:setup.account.email) != nil {
+                    findServers()
+                }
+            }
+            .onChange(of:setup.account.email) {
+                guard !manual else { return }
+                if query != ServerSuggestion.domain(for:setup.account.email) {
+                    query = nil
+                    searching = false
+                    found = []
+                }
+                if error == .address { error = nil }
+            }
+            .task(id:query) {
+                guard let domain = query, searching else { return }
+                let results = await ServerSuggestion.discover(domain)
+                guard !Task.isCancelled, !manual, domain == query,
+                      domain == ServerSuggestion.domain(for:setup.account.email) else { return }
+                found = results
+                searching = false
+                if results.isEmpty {
+                    showManual()
+                    noServers = true
+                }
+            }
             .task(id:setup) {
                 do { try await Task.sleep(for:.milliseconds(250)) } catch { return }
                 remember()
@@ -43,7 +74,7 @@ struct AddAccount: View {
             .listSectionSpacing(.compact)
             .toolbar(first ? .hidden : .visible,for:.navigationBar)
             .scrollContentBackground(.hidden)
-            .frame(maxWidth:first ? 600 : .infinity)
+            .frame(maxWidth:first ? 520 : .infinity)
             .frame(maxWidth:.infinity)
             .background(Color.mist)
             .navigationTitle(first ? "" : locale.mailString("Add account"))
@@ -60,29 +91,137 @@ struct AddAccount: View {
     @ViewBuilder private var fields: some View {
         Section {
             TextField("Email address",text:$setup.account.email,prompt:Text("Email address").foregroundStyle(Color.detail)).addressInput().textContentType(.username)
+                .focused($editingEmail).submitLabel(.next)
+                .onSubmit { editingEmail = false }
                 .accessibilityIdentifier("email")
             PasswordField("Password",text:$setup.secrets.password,id:"password").id(setup.account.id)
             TextField("Your name",text:$setup.account.name,prompt:Text("Your name").foregroundStyle(Color.detail)).textContentType(.name)
         } header: {
             if first {
-                VStack(alignment:.leading,spacing:6) {
-                    HStack {
-                        Wordmark()
-                        Spacer(minLength:0)
-                        if !type.isAccessibilitySize {
-                            Image("flight").resizable().scaledToFit().frame(width:54).accessibilityHidden(true)
-                        }
-                    }
+                VStack(spacing:18) {
+                    Wordmark(large:true)
                     Text("Add your mailbox").font(.title2.bold())
+                        .multilineTextAlignment(.center)
                         .fixedSize(horizontal:false,vertical:true)
                 }
+                .frame(maxWidth:.infinity)
                 .textCase(nil)
                 .foregroundStyle(.primary)
-                .padding(.vertical,8)
+                .padding(.top,18).padding(.bottom,12)
             }
         } footer: {
             Text("Use an app password if your provider requires one.").foregroundStyle(Color.detail)
         }
+        if let error { Feedback(issue:error) }
+        if manual {
+            if noServers {
+                Text("No settings found. Enter your server details.").font(.subheadline)
+                    .foregroundStyle(Color.detail).listRowBackground(Color.clear)
+            }
+            servers
+            connectButton
+        } else {
+            suggestions
+        }
+        if !setup.empty {
+            Section {
+                Button("Clear saved setup",role:.destructive) { clearing = true }
+                    .accessibilityIdentifier("clear-setup")
+            } footer: {
+                Text("Setup is saved in this device’s Keychain until you connect.").foregroundStyle(Color.detail)
+            }
+        }
+        if first {
+            Section {
+                LanguageLink()
+                NavigationLink { About() } label: { Label("About solidMailer",systemImage:"info.circle") }
+            }
+            .font(.subheadline)
+            .listRowBackground(Color.clear)
+        }
+    }
+
+    @ViewBuilder private var suggestions: some View {
+        if searching {
+            Section {
+                HStack(spacing:12) {
+                    ProgressView()
+                    Text("Finding mail servers…").foregroundStyle(Color.detail)
+                }
+            }
+        } else if !found.isEmpty {
+            Section("Choose a server") {
+                ForEach(found) { option in
+                    Button { accept(option) } label: {
+                        HStack(spacing:12) {
+                            Image(systemName:"server.rack").foregroundStyle(Color.brand)
+                            VStack(alignment:.leading,spacing:4) {
+                                Text(verbatim:option.kind.title).font(.headline)
+                                serverName(option.incoming)
+                                if let smtp = option.smtp { serverName(smtp) }
+                            }
+                            Spacer(minLength:0)
+                            Image(systemName:"chevron.right").font(.caption).foregroundStyle(Color.detail)
+                        }.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("use-"+option.kind.rawValue)
+                }
+            }
+        } else {
+            Section {
+                Button(action:findServers) {
+                    Text("Find mail servers").fontWeight(.semibold)
+                        .frame(maxWidth:.infinity,minHeight:32).foregroundStyle(.white)
+                }
+                .listRowBackground(Color.pine)
+                .accessibilityIdentifier("find-servers")
+            } footer: {
+                Text("Only the domain is used for discovery.").foregroundStyle(Color.detail)
+            }
+        }
+        Section {
+            Button { showManual() } label: {
+                Label("Set up manually",systemImage:"slider.horizontal.3")
+            }
+            .accessibilityIdentifier("manual-setup")
+        }
+    }
+
+    private func serverName(_ endpoint: Endpoint) -> some View {
+        Text(verbatim:endpoint.host+":"+String(endpoint.port)+(endpoint.startTLS ? " · STARTTLS" : " · TLS"))
+            .font(.subheadline).foregroundStyle(Color.detail)
+            .fixedSize(horizontal:false,vertical:true)
+    }
+
+    private func findServers() {
+        guard !manual, !searching else { return }
+        guard let domain = ServerSuggestion.domain(for:setup.account.email) else {
+            if Address.valid(setup.account.email.trimmed) { showManual() }
+            else { error = .address }
+            return
+        }
+        error = nil
+        searching = true
+        query = domain
+    }
+
+    private func showManual() {
+        query = nil
+        searching = false
+        found = []
+        error = nil
+        manual = true
+    }
+
+    private func accept(_ option: ServerSuggestion) {
+        setup.account.kind = option.kind
+        setup.account.incoming = option.incoming
+        if let smtp = option.smtp { setup.account.smtp = smtp }
+        showManual()
+    }
+
+    private var servers: some View {
         Section {
             Picker("Protocol",selection:protocolChoice) {
                 ForEach(MailKind.allCases) { kind in Text(verbatim:kind.title).tag(kind) }
@@ -116,7 +255,9 @@ struct AddAccount: View {
                 Text("The same login is used for both servers.").foregroundStyle(Color.detail)
             }
         }
-        if let error { Feedback(issue:error) }
+    }
+
+    private var connectButton: some View {
         Section {
             Button(action:connect) {
                 HStack {
@@ -126,22 +267,6 @@ struct AddAccount: View {
                     Spacer()
                 }.frame(minHeight:32).foregroundStyle(.white)
             }.disabled(busy).listRowBackground(Color.pine).accessibilityIdentifier("connect")
-        }
-        if !setup.empty {
-            Section {
-                Button("Clear saved setup",role:.destructive) { clearing = true }
-                    .accessibilityIdentifier("clear-setup")
-            } footer: {
-                Text("Setup is saved in this device’s Keychain until you connect.").foregroundStyle(Color.detail)
-            }
-        }
-        if first {
-            Section {
-                LanguageLink()
-                NavigationLink("About solidMailer") { About() }
-            }
-            .font(.subheadline)
-            .listRowBackground(Color.clear)
         }
     }
 
@@ -166,7 +291,11 @@ struct AddAccount: View {
         guard !restored else { return }
         do {
             saved = try store.unfinishedSetup()
-            if let saved { setup = saved }
+            if let saved {
+                setup = saved
+                manual = saved.advanced || saved.account.kind != .jmap ||
+                    saved.account.incoming != Endpoint() || !saved.account.smtp.host.isEmpty
+            }
             restored = true
             error = nil
         } catch { self.error = MailStore.describe(error) }
@@ -184,6 +313,12 @@ struct AddAccount: View {
         do {
             try store.saveSetup(nil)
             saved = nil
+            editingEmail = false
+            query = nil
+            manual = false
+            searching = false
+            noServers = false
+            found = []
             setup = AccountSetup()
             restored = true
             error = nil
@@ -289,6 +424,7 @@ struct Settings: View {
     @Environment(MailStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var adding = false
+    @AppStorage(AppAppearance.key) private var appearance = AppAppearance.system
 
     var body: some View {
         NavigationStack {
@@ -297,19 +433,22 @@ struct Settings: View {
                     ForEach(store.data.accounts) { account in
                         NavigationLink { EditAccount(original:account) } label: {
                             HStack {
-                                Avatar(title:account.sender)
+                                Avatar(title:account.title,seed:account.email)
                                 VStack(alignment:.leading) {
-                                    Text(verbatim:account.title).lineLimit(1)
-                                    Text(verbatim:account.kind.title+" · "+account.incoming.host).font(.caption).foregroundStyle(Color.detail)
+                                    Text(verbatim:account.title).font(.headline).lineLimit(1)
+                                    Text(verbatim:account.title == account.email ? account.kind.title : account.email).font(.caption).foregroundStyle(Color.detail)
                                 }
                             }
                         }
                     }
                     Button { adding = true } label: { Label("Add account",systemImage:"plus.circle") }
                 }
-                Section {
+                Section("Preferences") {
+                    AppearanceLink()
                     LanguageLink()
-                    NavigationLink("About solidMailer") { About() }
+                }
+                Section {
+                    NavigationLink { About() } label: { Label("About solidMailer",systemImage:"info.circle") }
                 } footer: {
                     Text("Recent headers and saved drafts stay on this device. Remote images are blocked.").foregroundStyle(Color.detail)
                 }
@@ -321,6 +460,7 @@ struct Settings: View {
         // UIKit can restore the old large title while popping the language picker.
         // Refresh just this sheet's navigation when its language changes.
         .id(locale.language.languageCode)
+        .preferredColorScheme(appearance.scheme)
     }
 }
 

@@ -29,7 +29,8 @@ enum MailService {
                 guard let bytes = file["data"] as? Data else { return nil }
                 return Attachment(name: file.string("name"), type: file.string("type"), data: bytes)
             }
-            return Content(text: item.string("text"), messageID: item.string("messageID"),
+            let formatted = (item["formatted"] as? Fields).flatMap(MailHTML.init)
+            return Content(formatted: formatted, text: item.string("text"), messageID: item.string("messageID"),
                            references: item["references"] as? [String] ?? [],
                            replyTo: item["replyTo"] as? [String] ?? [], to: item["to"] as? [String] ?? [],
                            cc: item["cc"] as? [String] ?? [], files: files)
@@ -77,7 +78,7 @@ struct ClassicMail: MailTransport {
 
     func folders() async throws -> [Folder] {
         let response = try await run("folders")
-        return response.objects("folders").map { Folder(id: $0.string("id"), role: $0.string("role")) }
+        return response.objects("folders").map { Folder(id: $0.string("id"), role: $0.string("role"), unread:$0["unread"] as? Int) }
     }
 
     func page(_ location: Location, offset: Int) async throws -> MailPage {

@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import SolidMailer
 
@@ -266,5 +267,21 @@ extension StateTests {
         let reply = Draft.responding(.reply,letter:message,content:Content(text:"Hello"),account:owner,locale:de)
         XCTAssertTrue(reply.body.contains("Sam schrieb am"))
         XCTAssertTrue(reply.body.contains("> Hello"))
+    }
+}
+
+extension StateTests {
+    @MainActor func testUnreadCountsAndAppearance() async throws {
+        let store = MailStore(fixture:SampleMail(),accounts:SampleMail.accounts)
+        await store.refresh()
+        XCTAssertEqual(store.inboxUnread,2)
+        let first = try XCTUnwrap(store.messages.first)
+        await store.change(first,.seen(true))
+        XCTAssertEqual(store.inboxUnread,1)
+        XCTAssertEqual(store.unread(first.id.location),0)
+        XCTAssertNil(AppAppearance.system.scheme)
+        XCTAssertEqual(AppAppearance.dark.scheme,.dark)
+        XCTAssertEqual(AppAppearance.light.scheme,.light)
+        XCTAssertEqual(AppAppearance.light.title(in:Locale(identifier:"de")),"Hell")
     }
 }

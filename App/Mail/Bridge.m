@@ -1,5 +1,121 @@
 #import "Bridge.h"
 @import MailCore2;
+#import <libxml/HTMLparser.h>
+
+// Inspect only the primary body. Neither a forwarded email nor a separate HTML
+// file in multipart/mixed should be promoted to the body of the message.
+static NSString *htmlBody(MCOAbstractPart *part, NSUInteger depth) {
+    if (!part || depth > 20 || part.isAttachment || part.filename.length) return nil;
+    if ([part isKindOfClass:MCOAttachment.class]) {
+        MCOAttachment *leaf = (MCOAttachment *)part;
+        if (![leaf.mimeType.lowercaseString isEqual:@"text/html"] || leaf.data.length > 512 * 1024) return nil;
+        return leaf.decodedString;
+    }
+    if (![part isKindOfClass:MCOAbstractMultipart.class]) return nil;
+    NSArray *parts = ((MCOAbstractMultipart *)part).parts;
+    if (part.partType == MCOPartTypeMultipartAlternative) {
+        for (MCOAbstractPart *child in parts.reverseObjectEnumerator) {
+            NSString *choice = htmlBody(child, depth + 1);
+            if (choice.length) return choice;
+        }
+        return nil;
+    }
+    return htmlBody(parts.firstObject, depth + 1);
+}
+
+static NSString *escapeText(const xmlChar *text) {
+    NSString *s = text ? [NSString stringWithUTF8String:(const char *)text] : nil;
+    return [[[(s ?: @"") stringByReplacingOccurrencesOfString:@"&" withString:@"&amp;"]
+             stringByReplacingOccurrencesOfString:@"<" withString:@"&lt;"]
+             stringByReplacingOccurrencesOfString:@">" withString:@"&gt;"];
+}
+
+// Rebuild a small semantic document from scratch. No original attributes or
+// network URLs reach WebKit. Link destinations live outside the document.
+static BOOL appendNodes(xmlNodePtr node, NSMutableString *body, NSMutableArray *links,
+                        int depth, int *remaining, BOOL *visible) {
+    static NSSet *allowed, *skip;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        allowed = [NSSet setWithArray:[@"div p br hr span b strong em i u s del sup sub small h1 h2 h3 h4 h5 h6 pre code blockquote ul ol li dl dt dd table thead tbody tfoot tr th td caption address center" componentsSeparatedByString:@" "]];
+        skip = [NSSet setWithArray:[@"head title style script svg math object embed iframe frame frameset video audio canvas applet noscript template button input textarea select" componentsSeparatedByString:@" "]];
+    });
+    if (depth > 48) return NO;
+    for (; node; node = node->next) {
+        if (--(*remaining) < 0 || body.length > 750000) return NO;
+        if (node->type == XML_TEXT_NODE) {
+            NSString *s = escapeText(node->content);
+            [body appendString:s];
+            if (!*visible && [s stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length) *visible = YES;
+            continue;
+        }
+        if (node->type != XML_ELEMENT_NODE) continue;
+        NSString *name = [[NSString stringWithUTF8String:(const char *)node->name] lowercaseString];
+        if (!name || [skip containsObject:name] || xmlHasProp(node, BAD_CAST "hidden")) continue;
+        if ([name isEqual:@"img"]) {
+            xmlChar *alt = xmlGetProp(node, BAD_CAST "alt");
+            if (alt) {
+                [body appendString:escapeText(alt)];
+                xmlFree(alt);
+            }
+            continue;
+        }
+        if ([name isEqual:@"br"] || [name isEqual:@"hr"]) {
+            [body appendFormat:@"<%@>", name];
+            continue;
+        }
+        NSString *tag = nil;
+        if ([allowed containsObject:name]) {
+            tag = name;
+            [body appendFormat:@"<%@>", tag];
+        } else if ([name isEqual:@"a"] && links.count < 256) {
+            xmlChar *attr = xmlGetProp(node, BAD_CAST "href");
+            if (attr) {
+                NSString *url = [NSString stringWithUTF8String:(const char *)attr];
+                xmlFree(attr);
+                NSString *lower = url.lowercaseString;
+                if (url.length <= 4096 && ([lower hasPrefix:@"https://"] || [lower hasPrefix:@"http://"])) {
+                    tag = @"a";
+                    [body appendFormat:@"<a href=\"solidmailer-link://open/%lu\">", (unsigned long)links.count];
+                    [links addObject:url];
+                }
+            }
+        }
+        if (!appendNodes(node->children, body, links, depth + 1, remaining, visible)) return NO;
+        if (tag) [body appendFormat:@"</%@>", tag];
+    }
+    return YES;
+}
+
+static NSDictionary *formattedBody(NSString *source) {
+    if (!source.length) return nil;
+    NSData *utf8 = [source dataUsingEncoding:NSUTF8StringEncoding];
+    if (!utf8.length || utf8.length > 512 * 1024) return nil;
+    htmlDocPtr doc = htmlReadMemory(utf8.bytes,(int)utf8.length,NULL,"UTF-8",
+                                    HTML_PARSE_NONET | HTML_PARSE_NOERROR | HTML_PARSE_NOWARNING | HTML_PARSE_RECOVER);
+    if (!doc) return nil;
+    NSMutableString *fragment = [NSMutableString string];
+    NSMutableArray *links = [NSMutableArray array];
+    int budget = 12000;
+    BOOL visible = NO;
+    BOOL ok = appendNodes(xmlDocGetRootElement(doc), fragment, links, 0, &budget, &visible);
+    xmlFreeDoc(doc);
+    return ok && visible && fragment.length <= 750000 ? @{@"fragment":fragment,@"links":links} : nil;
+}
+#import <dns_sd.h>
+#import <poll.h>
+
+// DNS-SD returns uncompressed SRV RDATA. Process just the initial set on a
+// background queue and close the subscription before returning the records.
+static void serviceRecord(DNSServiceRef ref, DNSServiceFlags flags, uint32_t interfaceIndex,
+                          DNSServiceErrorType error, const char *name, uint16_t type,
+                          uint16_t rrclass, uint16_t size, const void *rdata, uint32_t ttl, void *context) {
+    if (error || type != kDNSServiceType_SRV || !(flags & kDNSServiceFlagsAdd) ||
+        !rdata || size < 7 || size > 261) return;
+    NSMutableArray *results = (__bridge NSMutableArray *)context;
+    if (results.count < 32) [results addObject:[NSData dataWithBytes:rdata length:size]];
+}
+
 
 // The Swift layer owns policy. Keep MailCore objects and their callbacks here.
 static NSArray *mailboxes(NSArray<MCOAddress *> *addresses) {
@@ -58,6 +174,20 @@ static void popHeaders(MCOPOPSession *session, NSArray<MCOPOPMessageInfo *> *inf
 }
 
 @implementation SMMail
++ (NSArray<NSData *> *)serviceRecords:(NSString *)name {
+    NSMutableArray *results = [NSMutableArray array];
+    DNSServiceRef ref = NULL;
+    if (DNSServiceQueryRecord(&ref, 0, kDNSServiceInterfaceIndexAny, name.UTF8String, kDNSServiceType_SRV,
+                              kDNSServiceClass_IN, serviceRecord, (__bridge void *)results) != kDNSServiceErr_NoError) {
+        return results;
+    }
+    struct pollfd fd = { .fd = DNSServiceRefSockFD(ref), .events = POLLIN };
+    if (fd.fd >= 0 && poll(&fd, 1, 3200) > 0 && (fd.revents & POLLIN)) {
+        DNSServiceProcessResult(ref);
+    }
+    DNSServiceRefDeallocate(ref);
+    return results;
+}
 + (NSDictionary *)parse:(NSData *)data {
     MCOMessageParser *message = [MCOMessageParser messageParserWithData:data];
     NSMutableDictionary *result = [envelope(message.header) mutableCopy];
@@ -69,6 +199,8 @@ static void popHeaders(MCOPOPSession *session, NSArray<MCOPOPMessageInfo *> *inf
     }
     result[@"attachments"] = attachments;
     result[@"text"] = message.plainTextBodyRendering ?: @"";
+    NSDictionary *formatted = formattedBody(htmlBody(message.mainPart, 0));
+    if (formatted) result[@"formatted"] = formatted;
     return result;
 }
 
@@ -163,7 +295,19 @@ static void popHeaders(MCOPOPSession *session, NSArray<MCOPOPMessageInfo *> *inf
                 if ((f.flags & MCOIMAPFolderFlagNoSelect) || !f.path.length) continue;
                 [list addObject:@{@"id":f.path,@"role":folderRole(f)}];
             }
-            done(@{@"folders":list}, 0);
+            // One STATUS for the inbox gives the full unread badge, even when
+            // this device has fetched only the first page of headers.
+            NSUInteger index = [list indexOfObjectPassingTest:^BOOL(id folder, NSUInteger i, BOOL *stop) {
+                return [folder[@"role"] isEqual:@"inbox"];
+            }];
+            if (index == NSNotFound) { done(@{@"folders":list}, 0); return; }
+            NSString *inbox = list[index][@"id"];
+            [[imap folderStatusOperation:inbox] start:^(NSError *error, MCOIMAPFolderStatus *status) {
+                if (!error && status) {
+                    list[index] = @{@"id":inbox,@"role":@"inbox",@"unread":@(status.unseenCount)};
+                }
+                done(@{@"folders":list}, 0);
+            }];
         }];
         return;
     }
